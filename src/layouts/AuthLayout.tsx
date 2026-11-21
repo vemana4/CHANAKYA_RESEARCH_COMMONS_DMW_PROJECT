@@ -12,6 +12,16 @@ export const AuthLayout: React.FC = () => {
       
       {/* Left Academic Branding Panel */}
       <div className="hidden md:flex md:w-5/12 lg:w-4/12 bg-chanakya-navy text-white p-8 lg:p-12 flex-col justify-between relative overflow-hidden">
+        {/* Ambient Campus Architecture Background */}
+        <div className="absolute inset-0 z-0 pointer-events-none">
+          <img
+            src="/chanakya-college.png"
+            alt="Chanakya University Background"
+            className="w-full h-full object-cover object-center opacity-15"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-chanakya-navy/95 via-chanakya-navy/85 to-chanakya-navy/95" />
+        </div>
+
         {/* Subtle decorative background circles */}
         <div className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-chanakya-navy-light/40 pointer-events-none blur-2xl" />
         <div className="absolute -left-20 -bottom-20 w-80 h-80 rounded-full bg-chanakya-gold/10 pointer-events-none blur-3xl" />
@@ -23,7 +33,7 @@ export const AuthLayout: React.FC = () => {
             <span>Back to Public Commons</span>
           </Link>
 
-          <div className="pt-4 space-y-2">
+          <div className="pt-2 space-y-2">
             <img
               src="/chanakya-full-logo-dark.png"
               alt="Chanakya University"
@@ -40,8 +50,28 @@ export const AuthLayout: React.FC = () => {
           </div>
         </div>
 
+        {/* Chanakya University College Campus Spotlight Card */}
+        <div className="relative z-10 my-4 rounded-2xl overflow-hidden border border-white/20 shadow-2xl group">
+          <div className="relative h-44 sm:h-48 w-full overflow-hidden">
+            <img
+              src="/chanakya-college.png"
+              alt="Chanakya University Sitaram Jindal Foundation Administration Block"
+              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-chanakya-navy via-chanakya-navy/20 to-transparent" />
+            <div className="absolute bottom-2.5 left-3 right-3 text-left space-y-0.5">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-chanakya-gold font-bold bg-black/40 px-2 py-0.5 rounded-full backdrop-blur-xs">
+                Bangalore Campus
+              </span>
+              <p className="text-xs font-serif font-bold text-white drop-shadow-sm truncate">
+                Sitaram Jindal Administration Block
+              </p>
+            </div>
+          </div>
+        </div>
+
         {/* Middle: Academic Philosophy & Values */}
-        <div className="relative z-10 my-8 space-y-6">
+        <div className="relative z-10 my-4 space-y-5">
           <div className="border-l-2 border-chanakya-gold pl-4 space-y-2">
             <p className="text-xs font-mono uppercase tracking-wider text-chanakya-gold">
               Knowledge · Inquiry · Discovery
