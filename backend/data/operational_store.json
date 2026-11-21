@@ -11828,7 +11828,7 @@
     "usr-student-001_paper-synth-0000": {
       "user_id": "usr-student-001",
       "paper_id": "paper-synth-0000",
-      "saved_at": "2026-11-21T19:38:05.677808+00:00"
+      "saved_at": "2026-11-21T19:41:29.107315+00:00"
     }
   },
   "collections": {},
@@ -51892,6 +51892,26 @@
       "upvoted_by": [],
       "comments_count": 1,
       "created_at": "2026-11-21T19:38:05.702270+00:00"
+    },
+    "post-8e139fd7": {
+      "id": "post-8e139fd7",
+      "title": "Empirical Convergence in Graph Neural Networks",
+      "content": "Investigating inductive bias in quantum graph embeddings.",
+      "author": {
+        "id": "usr-student-001",
+        "name": "Aarav Sharma",
+        "role": "student",
+        "department": "Computer Science & Engineering"
+      },
+      "attached_paper_id": null,
+      "tags": [
+        "Research",
+        "Methodology"
+      ],
+      "upvotes": 0,
+      "upvoted_by": [],
+      "comments_count": 1,
+      "created_at": "2026-11-21T19:41:29.131812+00:00"
     }
   },
   "comments": {
@@ -51933,6 +51953,19 @@
         "department": "Computer Science & Engineering"
       },
       "created_at": "2026-11-21T19:38:05.746728+00:00"
+    },
+    "comm-4d310cf4": {
+      "id": "comm-4d310cf4",
+      "post_id": "post-8e139fd7",
+      "content": "Excellent empirical formulation. We observed similar results.",
+      "parent_comment_id": null,
+      "author": {
+        "id": "usr-student-001",
+        "name": "Aarav Sharma",
+        "role": "student",
+        "department": "Computer Science & Engineering"
+      },
+      "created_at": "2026-11-21T19:41:29.176511+00:00"
     }
   },
   "follows": {},
@@ -52036,6 +52069,38 @@
       "resource": "identity.sessions",
       "details": {},
       "timestamp": "2026-11-21T19:38:05.670774+00:00"
+    },
+    {
+      "id": "audit-db154b8b5e",
+      "actor_id": "usr-student-001",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "resource": "identity.sessions",
+      "details": {},
+      "timestamp": "2026-11-21T19:41:29.070456+00:00"
+    },
+    {
+      "id": "audit-20328b6bd2",
+      "actor_id": "usr-faculty-001",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "resource": "identity.sessions",
+      "details": {},
+      "timestamp": "2026-11-21T19:41:29.080383+00:00"
+    },
+    {
+      "id": "audit-da2181d0e5",
+      "actor_id": "usr-researcher-001",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "resource": "identity.sessions",
+      "details": {},
+      "timestamp": "2026-11-21T19:41:29.090396+00:00"
+    },
+    {
+      "id": "audit-535fc4db78",
+      "actor_id": "usr-admin-001",
+      "action": "AUTH_LOGIN_SUCCESS",
+      "resource": "identity.sessions",
+      "details": {},
+      "timestamp": "2026-11-21T19:41:29.100783+00:00"
     }
   ],
   "outbox_events": [
@@ -52098,6 +52163,27 @@
       "actor_id": "usr-student-001",
       "payload": {
         "post_id": "post-4aff1180",
+        "title": "Empirical Convergence in Graph Neural Networks"
+      },
+      "status": "PENDING"
+    },
+    {
+      "event_id": "evt-2af0b4ea6d28",
+      "event_type": "paper.saved",
+      "occurred_at": "2026-11-21T19:41:29.127107+00:00",
+      "actor_id": "usr-student-001",
+      "payload": {
+        "paper_id": "paper-synth-0000"
+      },
+      "status": "PENDING"
+    },
+    {
+      "event_id": "evt-949002b00bc2",
+      "event_type": "post.created",
+      "occurred_at": "2026-11-21T19:41:29.151753+00:00",
+      "actor_id": "usr-student-001",
+      "payload": {
+        "post_id": "post-8e139fd7",
         "title": "Empirical Convergence in Graph Neural Networks"
       },
       "status": "PENDING"

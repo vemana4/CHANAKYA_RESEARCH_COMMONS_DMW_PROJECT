@@ -1,9 +1,11 @@
 import os
-from typing import List
-from pydantic_settings import BaseSettings
+from typing import List, Optional
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
     PROJECT_NAME: str = "Chanakya Research Commons"
     API_V1_STR: str = "/api/v1"
     ENVIRONMENT: str = "local"
@@ -31,18 +33,31 @@ class Settings(BaseSettings):
     SILVER_DIR: str = os.path.join(DATA_DIR, "lakehouse", "silver")
     GOLD_DIR: str = os.path.join(DATA_DIR, "lakehouse", "gold")
     
-    # Database Settings (PostgreSQL or Embedded SQLite for local dev)
+    # Database Settings: Defaults to local operational SQLite/JSON, or Supabase PostgreSQL
     DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{os.path.join(DATA_DIR, 'chanakya_operational.db')}")
     
-    # Ingestion rate limits & user agent
-    USER_AGENT: str = "ChanakyaResearchCommons/1.0 (academic-project; chanakyauniversity.edu.in)"
+    # Supabase Free Cloud Stack (PostgreSQL + pgvector + Auth)
+    SUPABASE_URL: Optional[str] = os.getenv("SUPABASE_URL", None)
+    SUPABASE_ANON_KEY: Optional[str] = os.getenv("SUPABASE_ANON_KEY", None)
+    SUPABASE_SERVICE_ROLE_KEY: Optional[str] = os.getenv("SUPABASE_SERVICE_ROLE_KEY", None)
+    
+    # Upstash Serverless Redis (Free Tier)
+    UPSTASH_REDIS_URL: Optional[str] = os.getenv("UPSTASH_REDIS_URL", None)
+    UPSTASH_REDIS_REST_URL: Optional[str] = os.getenv("UPSTASH_REDIS_REST_URL", None)
+    UPSTASH_REDIS_REST_TOKEN: Optional[str] = os.getenv("UPSTASH_REDIS_REST_TOKEN", None)
+    
+    # Cloudflare R2 S3-Compatible Object Storage (Free 10GB/mo)
+    R2_ACCOUNT_ID: Optional[str] = os.getenv("R2_ACCOUNT_ID", None)
+    R2_ACCESS_KEY_ID: Optional[str] = os.getenv("R2_ACCESS_KEY_ID", None)
+    R2_SECRET_ACCESS_KEY: Optional[str] = os.getenv("R2_SECRET_ACCESS_KEY", None)
+    R2_BUCKET_NAME: str = os.getenv("R2_BUCKET_NAME", "chanakya-research-papers")
+    R2_ENDPOINT_URL: Optional[str] = os.getenv("R2_ENDPOINT_URL", None)
 
-    class Config:
-        env_file = ".env"
-        extra = "ignore"
+    # Ingestion user agent
+    USER_AGENT: str = "ChanakyaResearchCommons/1.0 (academic-project; chanakyauniversity.edu.in)"
 
 settings = Settings()
 
-# Ensure directories exist
+# Ensure local directories exist
 for d in [settings.DATA_DIR, settings.BRONZE_DIR, settings.SILVER_DIR, settings.GOLD_DIR]:
     os.makedirs(d, exist_ok=True)
