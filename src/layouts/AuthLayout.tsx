@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import { useAppStore } from '../stores/useAppStore';
+import { UniversityLogo } from '../components/common/UniversityLogo';
 import { Sun, Moon, ArrowLeft, Shield, GraduationCap, Award, Microscope } from 'lucide-react';
 
 export const AuthLayout: React.FC = () => {
@@ -23,9 +24,7 @@ export const AuthLayout: React.FC = () => {
           </Link>
 
           <div className="flex items-center gap-3 pt-4">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-md flex items-center justify-center font-serif font-bold text-2xl text-chanakya-gold shadow-lg">
-              CU
-            </div>
+            <UniversityLogo size="lg" className="bg-white/20 border-white/30" />
             <div>
               <p className="text-xs uppercase tracking-widest text-chanakya-gold font-semibold font-sans">
                 Chanakya University

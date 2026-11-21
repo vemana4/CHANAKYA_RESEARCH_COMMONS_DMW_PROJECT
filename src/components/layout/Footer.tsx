@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Mail, MapPin, Phone } from 'lucide-react';
+import { UniversityLogo } from '../common/UniversityLogo';
 
 export const Footer: React.FC = () => {
   return (
@@ -11,9 +12,7 @@ export const Footer: React.FC = () => {
           {/* Brand Info */}
           <div className="space-y-3 md:col-span-1">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-chanakya-navy flex items-center justify-center text-white font-serif font-bold text-base text-chanakya-gold">
-                CU
-              </div>
+              <UniversityLogo size="sm" />
               <div>
                 <h3 className="font-serif font-bold text-sm text-chanakya-navy dark:text-white">
                   Chanakya University

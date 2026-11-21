@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { RoleBadge } from '../common/RoleBadge';
+import { UniversityLogo } from '../common/UniversityLogo';
 import { 
   Search, 
   Bell, 
@@ -84,11 +85,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen }
             </button>
           )}
 
-          <Link to="/" className="flex items-center gap-2.5 group">
-            {/* Chanakya University Emblem */}
-            <div className="w-10 h-10 rounded-xl bg-chanakya-navy flex items-center justify-center text-white shadow-md shadow-chanakya-navy/20 group-hover:bg-chanakya-navy-light transition-all">
-              <span className="font-serif font-bold text-lg text-chanakya-gold">CU</span>
-            </div>
+          <Link to="/" className="flex items-center gap-3 group">
+            {/* Chanakya University Official Insignia */}
+            <UniversityLogo size="md" className="group-hover:scale-105 transition-transform" />
             <div className="flex flex-col">
               <span className="text-xs uppercase tracking-wider font-semibold text-chanakya-gold font-sans">
                 Chanakya University

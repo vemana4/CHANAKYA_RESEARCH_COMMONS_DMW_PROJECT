@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useAppStore } from '../stores/useAppStore';
 import { Footer } from '../components/layout/Footer';
+import { UniversityLogo } from '../components/common/UniversityLogo';
 import { Sun, Moon, ArrowRight, ShieldCheck, Sparkles, BookOpen } from 'lucide-react';
 
 export const PublicLayout: React.FC = () => {
@@ -32,10 +33,8 @@ export const PublicLayout: React.FC = () => {
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
           
           {/* University Branding */}
-          <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-11 h-11 rounded-xl bg-chanakya-navy flex items-center justify-center text-white shadow-md shadow-chanakya-navy/20 group-hover:bg-chanakya-navy-light transition-all">
-              <span className="font-serif font-bold text-xl text-chanakya-gold">CU</span>
-            </div>
+          <Link to="/" className="flex items-center gap-3.5 group">
+            <UniversityLogo size="md" className="group-hover:scale-105 transition-transform" />
             <div>
               <span className="text-xs uppercase tracking-wider font-semibold text-chanakya-gold font-sans block">
                 Chanakya University
