@@ -23,15 +23,19 @@ export const AuthLayout: React.FC = () => {
             <span>Back to Public Commons</span>
           </Link>
 
-          <div className="flex items-center gap-3 pt-4">
-            <UniversityLogo size="lg" className="bg-white/20 border-white/30" />
-            <div>
-              <p className="text-xs uppercase tracking-widest text-chanakya-gold font-semibold font-sans">
-                Chanakya University
-              </p>
-              <h1 className="font-serif font-bold text-xl leading-tight">
+          <div className="pt-4 space-y-2">
+            <img
+              src="/chanakya-full-logo-dark.png"
+              alt="Chanakya University"
+              className="h-12 w-auto object-contain"
+            />
+            <div className="pl-1 border-l-2 border-chanakya-gold">
+              <h2 className="font-serif font-bold text-lg text-white leading-tight">
                 Research Commons
-              </h1>
+              </h2>
+              <p className="text-[11px] text-slate-300">
+                Centralized University Collaboration Platform
+              </p>
             </div>
           </div>
         </div>

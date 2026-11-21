@@ -33,16 +33,8 @@ export const PublicLayout: React.FC = () => {
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
           
           {/* University Branding */}
-          <Link to="/" className="flex items-center gap-3.5 group">
-            <UniversityLogo size="md" className="group-hover:scale-105 transition-transform" />
-            <div>
-              <span className="text-xs uppercase tracking-wider font-semibold text-chanakya-gold font-sans block">
-                Chanakya University
-              </span>
-              <span className="font-serif font-bold text-base sm:text-lg text-chanakya-navy dark:text-white leading-tight">
-                Research Commons
-              </span>
-            </div>
+          <Link to="/" className="flex items-center group">
+            <UniversityLogo variant="full" size="lg" showSubtitle={true} className="group-hover:opacity-95 transition-opacity" />
           </Link>
 
           {/* Nav links */}

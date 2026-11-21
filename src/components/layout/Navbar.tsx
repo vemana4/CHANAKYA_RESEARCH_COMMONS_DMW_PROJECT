@@ -85,17 +85,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen }
             </button>
           )}
 
-          <Link to="/" className="flex items-center gap-3 group">
-            {/* Chanakya University Official Insignia */}
-            <UniversityLogo size="md" className="group-hover:scale-105 transition-transform" />
-            <div className="flex flex-col">
-              <span className="text-xs uppercase tracking-wider font-semibold text-chanakya-gold font-sans">
-                Chanakya University
-              </span>
-              <span className="font-serif font-bold text-sm sm:text-base text-chanakya-navy dark:text-white leading-tight">
-                Research Commons
-              </span>
-            </div>
+          <Link to="/" className="flex items-center group">
+            {/* Chanakya University Official Full Name Logo */}
+            <UniversityLogo variant="full" size="md" showSubtitle={true} className="group-hover:opacity-95 transition-opacity" />
           </Link>
         </div>
 

@@ -11,14 +11,8 @@ export const Footer: React.FC = () => {
           
           {/* Brand Info */}
           <div className="space-y-3 md:col-span-1">
-            <div className="flex items-center gap-2.5">
-              <UniversityLogo size="sm" />
-              <div>
-                <h3 className="font-serif font-bold text-sm text-chanakya-navy dark:text-white">
-                  Chanakya University
-                </h3>
-                <p className="text-[11px] text-chanakya-gold font-medium">Research Commons</p>
-              </div>
+            <div className="flex items-center">
+              <UniversityLogo variant="full" size="sm" showSubtitle={true} />
             </div>
             <p className="text-xs text-chanakya-slate leading-relaxed">
               Centralized research discovery, scholarly data mining, and institutional collaboration repository for faculty, scholars, and students.
