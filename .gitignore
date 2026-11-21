@@ -12,7 +12,23 @@ dist
 dist-ssr
 *.local
 
-# Editor directories and files
+# Python & Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+backend/.venv/
+.venv/
+env/
+venv/
+ENV/
+*.duckdb
+*.duckdb.wal
+backend/data/*.duckdb
+backend/data/*.duckdb.wal
+backend/data/lakehouse/
+.pytest_cache/
 .vscode/*
 !.vscode/extensions.json
 .idea
