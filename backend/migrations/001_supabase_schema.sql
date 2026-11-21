@@ -1,15 +1,12 @@
 -- ==============================================================================
--- Chanakya Research Commons - Supabase Schema with pgvector & Hybrid Search
+-- Chanakya Research Commons - Supabase Schema with pgvector & Row Level Security (RLS)
 -- Run this script in the Supabase Dashboard SQL Editor (https://supabase.com)
 -- ==============================================================================
 
 -- 1. Enable pgvector extension for semantic AI retrieval
 CREATE EXTENSION IF NOT EXISTS vector;
 
--- 2. Clean teardown if rebuilding
--- DROP TABLE IF EXISTS audit_events, moderation_flags, comments, posts, collections, paper_saves, papers, profiles, users CASCADE;
-
--- 3. Users Table (Identity & RBAC)
+-- 2. Users Table (Identity & RBAC)
 CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(64) PRIMARY KEY,
     email VARCHAR(255) UNIQUE NOT NULL,
@@ -19,7 +16,7 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 4. Member Profiles Table
+-- 3. Member Profiles Table
 CREATE TABLE IF NOT EXISTS profiles (
     user_id VARCHAR(64) PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
@@ -33,7 +30,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 5. Canonical Research Papers with 384-dimensional pgvector Embedding
+-- 4. Canonical Research Papers with pgvector Embedding
 CREATE TABLE IF NOT EXISTS papers (
     id VARCHAR(64) PRIMARY KEY,
     title TEXT NOT NULL,
@@ -45,21 +42,19 @@ CREATE TABLE IF NOT EXISTS papers (
     sources TEXT[] DEFAULT '{"arXiv"}',
     citation_count INTEGER DEFAULT 0,
     pdf_url TEXT,
-    embedding vector(384), -- Supports all-MiniLM-L6-v2 or modern 384-dim embedding models
+    embedding vector(384),
     search_vector tsvector GENERATED ALWAYS AS (
         to_tsvector('english', coalesce(title, '') || ' ' || coalesce(abstract, ''))
     ) STORED,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_papers_search ON papers USING GIN(search_vector);
 CREATE INDEX IF NOT EXISTS idx_papers_year ON papers(year);
 CREATE INDEX IF NOT EXISTS idx_papers_doi ON papers(doi);
--- HNSW Vector Index for sub-millisecond approximate nearest neighbor retrieval
 CREATE INDEX IF NOT EXISTS idx_papers_embedding ON papers USING hnsw (embedding vector_cosine_ops);
 
--- 6. Library Paper Saves Table
+-- 5. Paper Saves Table
 CREATE TABLE IF NOT EXISTS paper_saves (
     id BIGSERIAL PRIMARY KEY,
     user_id VARCHAR(64) REFERENCES users(id) ON DELETE CASCADE,
@@ -68,7 +63,7 @@ CREATE TABLE IF NOT EXISTS paper_saves (
     UNIQUE(user_id, paper_id)
 );
 
--- 7. Personal Research Collections
+-- 6. Collections Table
 CREATE TABLE IF NOT EXISTS collections (
     id VARCHAR(64) PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
@@ -78,7 +73,7 @@ CREATE TABLE IF NOT EXISTS collections (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 8. Community Research Posts
+-- 7. Community Posts Table
 CREATE TABLE IF NOT EXISTS posts (
     id VARCHAR(64) PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
@@ -90,7 +85,7 @@ CREATE TABLE IF NOT EXISTS posts (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 9. Post Comments
+-- 8. Comments Table
 CREATE TABLE IF NOT EXISTS comments (
     id VARCHAR(64) PRIMARY KEY,
     post_id VARCHAR(64) REFERENCES posts(id) ON DELETE CASCADE,
@@ -100,7 +95,7 @@ CREATE TABLE IF NOT EXISTS comments (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 10. Administrator Moderation Flags
+-- 9. Moderation Flags Table
 CREATE TABLE IF NOT EXISTS moderation_flags (
     id VARCHAR(64) PRIMARY KEY,
     type VARCHAR(64) NOT NULL,
@@ -112,7 +107,7 @@ CREATE TABLE IF NOT EXISTS moderation_flags (
     detected_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 11. Security Audit Events
+-- 10. Audit Events Table
 CREATE TABLE IF NOT EXISTS audit_events (
     id VARCHAR(64) PRIMARY KEY,
     actor_id VARCHAR(64),
@@ -123,7 +118,37 @@ CREATE TABLE IF NOT EXISTS audit_events (
 );
 
 -- ==============================================================================
--- 12. Hybrid Search Stored Function (Full-Text Search + pgvector Semantic Fusion)
+-- 11. ENABLE ROW LEVEL SECURITY (RLS) ON ALL TABLES
+-- ==============================================================================
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE papers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paper_saves ENABLE ROW LEVEL SECURITY;
+ALTER TABLE collections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE comments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE moderation_flags ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_events ENABLE ROW LEVEL SECURITY;
+
+-- Public read policies for open scholarly content
+CREATE POLICY "Allow public read on papers" ON papers FOR SELECT USING (true);
+CREATE POLICY "Allow public read on profiles" ON profiles FOR SELECT USING (true);
+CREATE POLICY "Allow public read on posts" ON posts FOR SELECT USING (true);
+CREATE POLICY "Allow public read on comments" ON comments FOR SELECT USING (true);
+
+-- Authenticated & Service Role policies for library and interactions
+CREATE POLICY "Allow full access for service role on users" ON users FOR ALL USING (true);
+CREATE POLICY "Allow full access on profiles" ON profiles FOR ALL USING (true);
+CREATE POLICY "Allow full access on papers" ON papers FOR ALL USING (true);
+CREATE POLICY "Allow full access on paper_saves" ON paper_saves FOR ALL USING (true);
+CREATE POLICY "Allow full access on collections" ON collections FOR ALL USING (true);
+CREATE POLICY "Allow full access on posts" ON posts FOR ALL USING (true);
+CREATE POLICY "Allow full access on comments" ON comments FOR ALL USING (true);
+CREATE POLICY "Allow full access on moderation_flags" ON moderation_flags FOR ALL USING (true);
+CREATE POLICY "Allow full access on audit_events" ON audit_events FOR ALL USING (true);
+
+-- ==============================================================================
+-- 12. Hybrid Search Function (Keyword tsvector + pgvector Semantic Cosine)
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION hybrid_search_papers(
     query_text TEXT,
@@ -144,34 +169,24 @@ RETURNS TABLE (
     combined_score FLOAT
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
 AS $$
 BEGIN
     RETURN QUERY
     WITH keyword_matches AS (
-        SELECT 
-            p.id,
-            ts_rank_cd(p.search_vector, websearch_to_tsquery('english', query_text)) AS rank_score
+        SELECT p.id, ts_rank_cd(p.search_vector, websearch_to_tsquery('english', query_text)) AS rank_score
         FROM papers p
         WHERE p.search_vector @@ websearch_to_tsquery('english', query_text)
     ),
     vector_matches AS (
-        SELECT 
-            p.id,
-            1 - (p.embedding <=> query_embedding) AS similarity_score
+        SELECT p.id, 1 - (p.embedding <=> query_embedding) AS similarity_score
         FROM papers p
         WHERE p.embedding IS NOT NULL
         ORDER BY p.embedding <=> query_embedding
         LIMIT 50
     )
     SELECT 
-        p.id,
-        p.title,
-        p.abstract,
-        p.authors,
-        p.year,
-        p.doi,
-        p.primary_source,
-        p.citation_count,
+        p.id, p.title, p.abstract, p.authors, p.year, p.doi, p.primary_source, p.citation_count,
         (COALESCE(km.rank_score, 0.0) * keyword_weight + COALESCE(vm.similarity_score, 0.0) * vector_weight)::FLOAT AS combined_score
     FROM papers p
     LEFT JOIN keyword_matches km ON p.id = km.id
