@@ -17,7 +17,8 @@ import {
   Bot,
   Building2,
   CheckCircle2,
-  Bookmark
+  Bookmark,
+  MapPin
 } from 'lucide-react';
 import { UserRole } from '../../types';
 
@@ -151,6 +152,70 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
+        </div>
+      </section>
+
+      {/* Chanakya University Campus Spotlight Showcase */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="relative rounded-3xl overflow-hidden border border-chanakya-border dark:border-slate-800 shadow-2xl group">
+          {/* High-res Campus Photo */}
+          <div className="relative h-72 sm:h-96 md:h-[480px] w-full overflow-hidden">
+            <img
+              src="/chanakya-campus.png"
+              alt="Chanakya University Bangalore Main Campus"
+              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out"
+            />
+            {/* Gradient Overlay for text contrast */}
+            <div className="absolute inset-0 bg-gradient-to-t from-chanakya-navy via-chanakya-navy/50 to-black/30" />
+            
+            {/* Floating Top Location Pill */}
+            <div className="absolute top-4 left-4 sm:top-6 sm:left-6 flex items-center gap-2">
+              <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/95 dark:bg-slate-900/95 text-chanakya-navy dark:text-chanakya-gold backdrop-blur-md shadow-lg flex items-center gap-1.5 border border-white/20">
+                <MapPin className="w-3.5 h-3.5 text-chanakya-gold" />
+                Bangalore Campus · Karnataka, India
+              </span>
+            </div>
+
+            {/* Bottom Content Overlay */}
+            <div className="absolute bottom-0 inset-x-0 p-6 sm:p-8 md:p-10 text-white space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-chanakya-gold font-bold bg-chanakya-gold/20 border border-chanakya-gold/30 px-2.5 py-0.5 rounded-full backdrop-blur-xs">
+                  Global Research Campus
+                </span>
+                <span className="text-xs text-slate-300 hidden sm:inline">
+                  Established 2022
+                </span>
+              </div>
+
+              <h2 className="font-serif font-bold text-2xl sm:text-3xl md:text-4xl text-white max-w-3xl leading-tight">
+                Chanakya University Headquarters & Research Directorate
+              </h2>
+
+              <p className="text-xs sm:text-sm text-slate-200 max-w-2xl leading-relaxed">
+                Housing multidisciplinary research clusters across Biosciences, Quantum Computing, Indian Knowledge Systems, Governance, and Data Mining.
+              </p>
+
+              {/* Action Buttons */}
+              <div className="pt-2 flex flex-wrap items-center gap-3 text-xs">
+                <Link
+                  to="/research-areas"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold bg-chanakya-gold hover:bg-chanakya-gold-hover text-chanakya-navy transition-all shadow-md"
+                >
+                  <Building2 className="w-4 h-4" />
+                  <span>Explore Academic Schools</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+
+                <Link
+                  to="/about"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border border-white/20 transition-all"
+                >
+                  <BookOpen className="w-4 h-4 text-chanakya-gold" />
+                  <span>About Campus Facilities</span>
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
