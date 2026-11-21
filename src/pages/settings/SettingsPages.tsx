@@ -1,0 +1,296 @@
+import React, { useState } from 'react';
+import { useAppStore } from '../../stores/useAppStore';
+import { 
+  Settings, 
+  User, 
+  Sun, 
+  Moon, 
+  Bell, 
+  ShieldCheck, 
+  HelpCircle, 
+  Check, 
+  Save,
+  Lock,
+  Eye
+} from 'lucide-react';
+
+export const SettingsPage: React.FC = () => {
+  const { currentUser, updateCurrentUserProfile, theme, toggleTheme } = useAppStore();
+
+  const [activeTab, setActiveTab] = useState<'account' | 'appearance' | 'notifications' | 'security'>('account');
+  const [name, setName] = useState(currentUser?.name || '');
+  const [email, setEmail] = useState(currentUser?.email || '');
+  const [department, setDepartment] = useState(currentUser?.department || '');
+  const [saved, setSaved] = useState(false);
+
+  // Notification prefs
+  const [emailAlerts, setEmailAlerts] = useState(true);
+  const [paperMatches, setPaperMatches] = useState(true);
+  const [discussionReplies, setDiscussionReplies] = useState(true);
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateCurrentUserProfile({ name, department });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  return (
+    <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
+      <div>
+        <h1 className="font-serif font-bold text-2xl text-chanakya-navy dark:text-white">
+          Preferences & Scholar Settings (SET-01)
+        </h1>
+        <p className="text-xs text-chanakya-slate">
+          Manage your account profile, dark mode appearance, notification frequencies, and access credentials.
+        </p>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-chanakya-border dark:border-chanakya-dark-border pb-2 text-xs font-semibold">
+        <button
+          onClick={() => setActiveTab('account')}
+          className={`px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5 ${
+            activeTab === 'account'
+              ? 'bg-chanakya-navy text-white dark:bg-chanakya-gold dark:text-chanakya-navy'
+              : 'text-chanakya-slate hover:bg-chanakya-soft-grey'
+          }`}
+        >
+          <User className="w-3.5 h-3.5" />
+          <span>Account & Profile</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('appearance')}
+          className={`px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5 ${
+            activeTab === 'appearance'
+              ? 'bg-chanakya-navy text-white dark:bg-chanakya-gold dark:text-chanakya-navy'
+              : 'text-chanakya-slate hover:bg-chanakya-soft-grey'
+          }`}
+        >
+          {theme === 'light' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+          <span>Appearance & Theme (SET-02)</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('notifications')}
+          className={`px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5 ${
+            activeTab === 'notifications'
+              ? 'bg-chanakya-navy text-white dark:bg-chanakya-gold dark:text-chanakya-navy'
+              : 'text-chanakya-slate hover:bg-chanakya-soft-grey'
+          }`}
+        >
+          <Bell className="w-3.5 h-3.5" />
+          <span>Notification Alerts (SET-03)</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('security')}
+          className={`px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5 ${
+            activeTab === 'security'
+              ? 'bg-chanakya-navy text-white dark:bg-chanakya-gold dark:text-chanakya-navy'
+              : 'text-chanakya-slate hover:bg-chanakya-soft-grey'
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>Security & Passwords</span>
+        </button>
+      </div>
+
+      {/* Account Tab */}
+      {activeTab === 'account' && (
+        <div className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 space-y-4 shadow-card">
+          <h3 className="font-serif font-bold text-base text-chanakya-navy dark:text-white">
+            Personal & Academic Information
+          </h3>
+
+          <form onSubmit={handleSave} className="space-y-4 text-xs max-w-md">
+            <div>
+              <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
+                Display Name
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-chanakya-soft-grey dark:bg-slate-800 border border-chanakya-border dark:border-slate-700 text-chanakya-text dark:text-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
+                University Email (Fixed)
+              </label>
+              <input
+                type="email"
+                disabled
+                value={email}
+                className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-chanakya-border text-chanakya-slate font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
+                Department
+              </label>
+              <input
+                type="text"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-chanakya-soft-grey dark:bg-slate-800 border border-chanakya-border dark:border-slate-700 text-chanakya-text dark:text-white focus:outline-none"
+              />
+            </div>
+
+            <div className="pt-2 flex items-center gap-2">
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light flex items-center gap-1.5 shadow-sm"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Preferences</span>
+              </button>
+              {saved && (
+                <span className="text-emerald-600 font-semibold text-xs flex items-center gap-1">
+                  <Check className="w-3.5 h-3.5" /> Saved!
+                </span>
+              )}
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Appearance Tab */}
+      {activeTab === 'appearance' && (
+        <div className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 space-y-4 shadow-card">
+          <h3 className="font-serif font-bold text-base text-chanakya-navy dark:text-white">
+            Interface Theme & Readability
+          </h3>
+          <p className="text-xs text-chanakya-slate">
+            Select your preferred visual style for reading long academic papers and reviewing charts:
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md pt-2">
+            <button
+              onClick={() => theme === 'dark' && toggleTheme()}
+              className={`p-4 rounded-2xl border text-left flex items-start gap-3 transition-all ${
+                theme === 'light'
+                  ? 'border-chanakya-navy bg-blue-50/50 shadow-sm'
+                  : 'border-chanakya-border hover:bg-chanakya-soft-grey'
+              }`}
+            >
+              <div className="p-2 rounded-xl bg-white shadow-xs text-amber-500">
+                <Sun className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="font-bold text-xs text-chanakya-navy">Warm Ivory Light</p>
+                <p className="text-[11px] text-chanakya-slate mt-0.5">Classic institutional paper aesthetic</p>
+              </div>
+            </button>
+
+            <button
+              onClick={() => theme === 'light' && toggleTheme()}
+              className={`p-4 rounded-2xl border text-left flex items-start gap-3 transition-all ${
+                theme === 'dark'
+                  ? 'border-chanakya-gold bg-slate-800 shadow-sm'
+                  : 'border-chanakya-border hover:bg-chanakya-soft-grey'
+              }`}
+            >
+              <div className="p-2 rounded-xl bg-slate-900 shadow-xs text-chanakya-gold">
+                <Moon className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="font-bold text-xs text-white">Academic Slate Dark</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">High-contrast midnight readability</p>
+              </div>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Notifications Tab */}
+      {activeTab === 'notifications' && (
+        <div className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 space-y-4 shadow-card">
+          <h3 className="font-serif font-bold text-base text-chanakya-navy dark:text-white">
+            Platform & Email Notification Toggles
+          </h3>
+
+          <div className="space-y-3 max-w-md text-xs">
+            <label className="flex items-center justify-between p-3 rounded-xl bg-chanakya-soft-grey/40 dark:bg-slate-800/40 cursor-pointer">
+              <span>Notify me when a new paper matches my research tags</span>
+              <input
+                type="checkbox"
+                checked={paperMatches}
+                onChange={(e) => setPaperMatches(e.target.checked)}
+                className="rounded text-chanakya-blue"
+              />
+            </label>
+
+            <label className="flex items-center justify-between p-3 rounded-xl bg-chanakya-soft-grey/40 dark:bg-slate-800/40 cursor-pointer">
+              <span>Notify me when a scholar comments or replies on my post</span>
+              <input
+                type="checkbox"
+                checked={discussionReplies}
+                onChange={(e) => setDiscussionReplies(e.target.checked)}
+                className="rounded text-chanakya-blue"
+              />
+            </label>
+
+            <label className="flex items-center justify-between p-3 rounded-xl bg-chanakya-soft-grey/40 dark:bg-slate-800/40 cursor-pointer">
+              <span>Weekly digest of trending topics in my school</span>
+              <input
+                type="checkbox"
+                checked={emailAlerts}
+                onChange={(e) => setEmailAlerts(e.target.checked)}
+                className="rounded text-chanakya-blue"
+              />
+            </label>
+          </div>
+        </div>
+      )}
+
+      {/* Security Tab */}
+      {activeTab === 'security' && (
+        <div className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 space-y-4 shadow-card">
+          <h3 className="font-serif font-bold text-base text-chanakya-navy dark:text-white">
+            Security & Authentication Keys
+          </h3>
+          <p className="text-xs text-chanakya-slate">
+            Password modification and university single-sign-on (SSO) credentials:
+          </p>
+
+          <form onSubmit={(e) => { e.preventDefault(); alert('Password updated in local demo state.'); }} className="space-y-3 max-w-md text-xs">
+            <div>
+              <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
+                Current Password
+              </label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                className="w-full px-3 py-2 rounded-xl bg-chanakya-soft-grey dark:bg-slate-800 border border-chanakya-border text-chanakya-text dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
+                New Password
+              </label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                className="w-full px-3 py-2 rounded-xl bg-chanakya-soft-grey dark:bg-slate-800 border border-chanakya-border text-chanakya-text dark:text-white"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light"
+            >
+              Update Password
+            </button>
+          </form>
+        </div>
+      )}
+
+    </div>
+  );
+};
