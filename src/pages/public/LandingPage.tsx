@@ -52,9 +52,9 @@ export const LandingPage: React.FC = () => {
         {/* Campus Background Image with Overlay */}
         <div className="absolute inset-0 z-0">
           <img
-            src="/chanakya-campus.png"
-            alt="Chanakya University Bangalore Campus"
-            className="w-full h-full object-cover object-center"
+            src="/chanakya-college.png"
+            alt="Chanakya University Sitaram Jindal Administration Block"
+            className="w-full h-full object-cover object-center filter brightness-95"
           />
           {/* Dual gradient overlay: Keeps the campus building architecture visibly identifiable while ensuring AAA text contrast */}
           <div className="absolute inset-0 bg-gradient-to-b from-chanakya-navy/85 via-chanakya-navy/75 to-chanakya-navy/92 dark:from-slate-950/92 dark:via-chanakya-navy/85 dark:to-slate-950/95" />
