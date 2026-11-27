@@ -1,18 +1,31 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
-from typing import Optional, List
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form
+from typing import Optional, List, Dict, Any
 from pydantic import BaseModel
 from datetime import datetime, timezone
 import uuid
 from app.infrastructure.database.repository import db
+from app.infrastructure.storage.r2_storage import r2_storage
 from app.core.permissions import get_current_user, CurrentUser
 
 router = APIRouter(prefix="/posts", tags=["Discussions & Community"])
+
+class PostImageMeta(BaseModel):
+    id: Optional[str] = None
+    url: str
+    filename: Optional[str] = None
+    caption: Optional[str] = None
+    alt_text: Optional[str] = None
+    width: Optional[int] = None
+    height: Optional[int] = None
+    size: Optional[int] = None
 
 class CreatePostRequest(BaseModel):
     title: str
     content: str
     attached_paper_id: Optional[str] = None
     tags: Optional[List[str]] = []
+    images: Optional[List[Dict[str, Any]]] = []
+    external_link: Optional[str] = None
 
 class CreateCommentRequest(BaseModel):
     content: str
@@ -20,6 +33,32 @@ class CreateCommentRequest(BaseModel):
 
 class ReportPostRequest(BaseModel):
     reason: str
+
+@router.post("/upload-image")
+async def upload_post_image(
+    file: UploadFile = File(...),
+    caption: Optional[str] = Form(None),
+    user: CurrentUser = Depends(get_current_user)
+):
+    """Upload post photo to Cloudflare R2 / S3 storage with local fallback."""
+    allowed_types = ["image/jpeg", "image/png", "image/webp", "image/gif"]
+    if file.content_type not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported image type: {file.content_type}. Allowed: JPG, PNG, WebP, GIF."
+        )
+
+    content = await file.read()
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image file exceeds maximum 10MB limit.")
+
+    try:
+        meta = r2_storage.upload_image(content, file.filename or "photo.jpg", content_type=file.content_type)
+        if caption:
+            meta["caption"] = caption
+        return meta
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 @router.get("")
 def list_posts(tag: Optional[str] = Query(None), limit: int = 40):
@@ -46,6 +85,8 @@ def create_post(req: CreatePostRequest, user: CurrentUser = Depends(get_current_
         },
         "attached_paper_id": req.attached_paper_id,
         "tags": req.tags or ["General"],
+        "images": req.images or [],
+        "external_link": req.external_link,
         "upvotes": 1,
         "upvoted_by": [user.id],
         "comments_count": 0,
@@ -54,6 +95,17 @@ def create_post(req: CreatePostRequest, user: CurrentUser = Depends(get_current_
 
     db.posts[post_id] = new_post
     db.save()
+
+    # Sync live to Supabase
+    db.mutate_supabase("posts", {
+        "id": post_id,
+        "title": req.title,
+        "content": req.content,
+        "author_id": user.id,
+        "attached_paper_id": req.attached_paper_id,
+        "tags": req.tags or ["General"],
+        "upvotes": 1
+    })
 
     db.publish_outbox("post.created", user.id, {"post_id": post_id, "title": req.title})
     return new_post
@@ -70,6 +122,38 @@ def get_post(post_id: str):
         **p,
         "comments": post_comments
     }
+
+@router.delete("/{post_id}")
+def delete_post(post_id: str, user: CurrentUser = Depends(get_current_user)):
+    """Delete a research post and permanently remove associated photos from R2/storage."""
+    post = db.posts.get(post_id)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    # Verify permission: only author or administrator
+    author_id = post.get("author", {}).get("id") or post.get("author_id")
+    if user.role != "admin" and author_id != user.id:
+        raise HTTPException(status_code=403, detail="Unauthorized: Only author or admin can delete this post.")
+    
+    # Clean up associated photos from storage
+    cleaned_images = 0
+    images = post.get("images", [])
+    for img in images:
+        img_url = img.get("url") if isinstance(img, dict) else str(img)
+        thumb_url = img.get("thumbnail_url") if isinstance(img, dict) else None
+        if img_url:
+            r2_storage.delete_file(img_url)
+            cleaned_images += 1
+        if thumb_url and thumb_url != img_url:
+            r2_storage.delete_file(thumb_url)
+            cleaned_images += 1
+
+    del db.posts[post_id]
+    db.save()
+
+    # Outbox & Supabase event
+    db.publish_outbox("post.deleted", user.id, {"post_id": post_id, "cleaned_images": cleaned_images})
+    return {"status": "success", "deleted_post_id": post_id, "cleaned_images": cleaned_images}
 
 @router.post("/{post_id}/comments")
 def add_comment(post_id: str, req: CreateCommentRequest, user: CurrentUser = Depends(get_current_user)):

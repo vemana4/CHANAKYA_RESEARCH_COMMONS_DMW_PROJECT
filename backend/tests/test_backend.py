@@ -149,3 +149,470 @@ def test_f9_warehouse_analytics_and_csv_export():
     csv_res = client.get("/api/v1/admin/analytics/export", headers=headers)
     assert csv_res.status_code == 200
     assert "department_id,event_type" in csv_res.text
+
+def test_post_image_upload_and_delete_cleanup():
+    import io
+    from PIL import Image
+
+    # Create dummy in-memory PNG
+    img = Image.new("RGB", (320, 240), color="blue")
+    img_bytes = io.BytesIO()
+    img.save(img_bytes, format="PNG")
+    img_bytes.seek(0)
+
+    # Login as faculty
+    login_res = client.post("/api/v1/auth/login", json={
+        "email": "faculty@demo.edu",
+        "password": "demo123",
+        "role": "faculty"
+    })
+    assert login_res.status_code == 200
+    token = login_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Upload image
+    files = {"file": ("test_diagram.png", img_bytes, "image/png")}
+    data = {"caption": "Test Architecture Diagram"}
+    upload_res = client.post("/api/v1/posts/upload-image", files=files, data=data, headers=headers)
+    assert upload_res.status_code == 200
+    img_meta = upload_res.json()
+    assert "url" in img_meta
+    assert "thumbnail_url" in img_meta
+    assert img_meta["width"] == 320
+    assert img_meta["height"] == 240
+    assert img_meta["caption"] == "Test Architecture Diagram"
+
+    # Create post with this image
+    create_res = client.post("/api/v1/posts", json={
+        "title": "Quantum Transformer Convergence Proof",
+        "content": "Refer to the attached experimental visualization in Figure 1.",
+        "tags": ["Quantum", "Transformers"],
+        "images": [img_meta]
+    }, headers=headers)
+    assert create_res.status_code == 200
+    post_data = create_res.json()
+    post_id = post_data["id"]
+    assert len(post_data["images"]) == 1
+
+    # Delete post and verify cleanup
+    del_res = client.delete(f"/api/v1/posts/{post_id}", headers=headers)
+    assert del_res.status_code == 200
+    assert del_res.json()["status"] == "success"
+    assert del_res.json()["cleaned_images"] >= 1
+
+def test_user_profile_avatar_upload_and_patch():
+    import io
+    from PIL import Image
+
+    # Login as researcher
+    login_res = client.post("/api/v1/auth/login", json={
+        "email": "researcher@demo.edu",
+        "password": "demo123",
+        "role": "researcher"
+    })
+    assert login_res.status_code == 200
+    token = login_res.json()["access_token"]
+    user_id = login_res.json()["user"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Create dummy in-memory JPEG avatar
+    img = Image.new("RGB", (200, 200), color="green")
+    img_bytes = io.BytesIO()
+    img.save(img_bytes, format="JPEG")
+    img_bytes.seek(0)
+
+    # 1. Upload Avatar
+    files = {"file": ("avatar_headshot.jpg", img_bytes, "image/jpeg")}
+    upload_res = client.post("/api/v1/users/me/avatar", files=files, headers=headers)
+    assert upload_res.status_code == 200
+    data = upload_res.json()
+    assert data["status"] == "success"
+    assert "avatar_url" in data
+    uploaded_url = data["avatar_url"]
+
+    # 2. Check profile returns avatar
+    prof_res = client.get(f"/api/v1/users/{user_id}")
+    assert prof_res.status_code == 200
+    assert prof_res.json()["avatar"] == uploaded_url
+
+    # 3. Patch profile with custom preset avatar
+    preset_url = "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=300"
+    patch_res = client.patch("/api/v1/users/me", json={"avatar": preset_url}, headers=headers)
+    assert patch_res.status_code == 200
+    assert patch_res.json()["profile"]["avatar"] == preset_url
+
+def test_official_chanakya_university_endpoints():
+    # 1. University Info
+    info_res = client.get("/api/v1/university/info")
+    assert info_res.status_code == 200
+    info = info_res.json()
+    assert "Chanakya University" in info["name"]
+    assert info["city"] == "Bengaluru"
+    assert "8550 8550 92" in info["phone"]
+    assert info["chancellor"] == "Dr. S. Somanath"
+    assert info["vice_chancellor"] == "Prof. Yashavantha Dongre"
+    assert info["pro_vice_chancellor"] == "Prof. H. S. Subramanya"
+
+    # 2. Constituent Schools
+    schools_res = client.get("/api/v1/university/schools")
+    assert schools_res.status_code == 200
+    schools = schools_res.json()
+    assert len(schools) == 6
+    school_names = [s["name"] for s in schools]
+    assert "School of Mathematics and Natural Sciences" in school_names
+    assert "School of Biosciences" in school_names
+    assert "School of Engineering" in school_names
+    assert "School of Management Sciences" in school_names
+    assert "School of Law, Governance and Public Policy" in school_names
+    assert "School of Arts, Humanities and Social Sciences" in school_names
+
+    # 3. Departments & Programmes
+    depts_res = client.get("/api/v1/university/departments")
+    assert depts_res.status_code == 200
+    assert len(depts_res.json()) >= 18
+
+    progs_res = client.get("/api/v1/university/programmes")
+    assert progs_res.status_code == 200
+    assert len(progs_res.json()) >= 20
+
+    # 4. Research Centres & Chairs
+    centres_res = client.get("/api/v1/university/centres")
+    assert centres_res.status_code == 200
+    assert len(centres_res.json()) >= 8
+
+    # 5. Verified Faculty Directory
+    faculty_res = client.get("/api/v1/university/faculty-directory")
+    assert faculty_res.status_code == 200
+    faculty = faculty_res.json()
+    assert len(faculty) >= 15
+    fac_names = [f["full_name"] for f in faculty]
+    assert "Prof. H. S. Subramanya" in fac_names
+    assert "Prof. Dileep Prabhakar Jatkar" in fac_names
+    assert "Prof. Shobana Padmanabhan" in fac_names
+    assert "Prof. Rajendra Bandi" in fac_names
+    assert "Prof. Chetan Basavaraj Singai" in fac_names
+    assert "Prof. Sandeep Nair" in fac_names
+
+    # 6. Search Faculty
+    search_res = client.get("/api/v1/university/faculty-directory?search=Crystallography")
+    assert search_res.status_code == 200
+    assert len(search_res.json()) >= 1
+    assert any("Crystallography" in str(f["research_areas"]) for f in search_res.json())
+
+def test_admin_user_deletion_and_controls():
+    # 1. Login as Admin
+    admin_login = client.post("/api/v1/auth/login", json={
+        "email": "admin@chanakyauniversity.edu.in",
+        "password": "demo123",
+        "role": "admin"
+    })
+    assert admin_login.status_code == 200
+    admin_token = admin_login.json()["access_token"]
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+    # 2. Login as Student
+    student_login = client.post("/api/v1/auth/login", json={
+        "email": "student@chanakyauniversity.edu.in",
+        "password": "demo123",
+        "role": "student"
+    })
+    assert student_login.status_code == 200
+    student_token = student_login.json()["access_token"]
+    student_headers = {"Authorization": f"Bearer {student_token}"}
+
+    # 3. Create a test disposable user
+    test_uid = "usr-test-candidate-01"
+    db.users[test_uid] = {
+        "id": test_uid,
+        "email": "candidate@chanakyauniversity.edu.in",
+        "role": "student",
+        "status": "active"
+    }
+    db.profiles[test_uid] = {
+        "name": "Candidate Scholar",
+        "role": "student",
+        "department": "Computer Science & Engineering",
+        "school": "School of Engineering"
+    }
+    db.save()
+
+    # 4. Student tries to delete user -> 403 Forbidden
+    unauthorized_del = client.delete(f"/api/v1/admin/users/{test_uid}", headers=student_headers)
+    assert unauthorized_del.status_code == 403
+
+    # 5. Admin updates role to researcher -> 200
+    role_res = client.patch(f"/api/v1/admin/users/{test_uid}/role", json={"role": "researcher"}, headers=admin_headers)
+    assert role_res.status_code == 200
+    assert role_res.json()["new_role"] == "researcher"
+    assert db.profiles[test_uid]["role"] == "researcher"
+
+    # 6. Admin suspends user -> 200
+    suspend_res = client.patch(f"/api/v1/admin/users/{test_uid}/status", json={"status": "suspended"}, headers=admin_headers)
+    assert suspend_res.status_code == 200
+    assert suspend_res.json()["account_status"] == "suspended"
+    assert db.users[test_uid]["status"] == "suspended"
+
+    # 7. Suspended user cannot login -> 401
+    blocked_login = client.post("/api/v1/auth/login", json={
+        "email": "candidate@chanakyauniversity.edu.in",
+        "password": "demo123",
+        "role": "researcher"
+    })
+    assert blocked_login.status_code == 401
+
+    # 8. Admin reactivates user
+    activate_res = client.patch(f"/api/v1/admin/users/{test_uid}/status", json={"status": "active"}, headers=admin_headers)
+    assert activate_res.status_code == 200
+    assert activate_res.json()["account_status"] == "active"
+
+    # 9. Admin resets password
+    reset_res = client.post(f"/api/v1/admin/users/{test_uid}/reset-password", headers=admin_headers)
+    assert reset_res.status_code == 200
+    assert "temporary_password" in reset_res.json()
+
+    # 10. Admin deletes user
+    del_res = client.delete(f"/api/v1/admin/users/{test_uid}", headers=admin_headers)
+    assert del_res.status_code == 200
+    assert del_res.json()["status"] == "success"
+    assert test_uid not in db.users
+    assert test_uid not in db.profiles
+
+def test_admin_news_and_announcements_lifecycle():
+    # 1. Login as Admin
+    admin_login = client.post("/api/v1/auth/login", json={
+        "email": "admin@chanakyauniversity.edu.in",
+        "password": "demo123",
+        "role": "admin"
+    })
+    assert admin_login.status_code == 200
+    admin_token = admin_login.json()["access_token"]
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+    # 2. Login as Student
+    student_login = client.post("/api/v1/auth/login", json={
+        "email": "student@chanakyauniversity.edu.in",
+        "password": "demo123",
+        "role": "student"
+    })
+    assert student_login.status_code == 200
+    student_token = student_login.json()["access_token"]
+    student_headers = {"Authorization": f"Bearer {student_token}"}
+
+    # 3. Public GET announcements
+    ann_list = client.get("/api/v1/university/announcements")
+    assert ann_list.status_code == 200
+    assert len(ann_list.json()) >= 4
+    first_item = ann_list.json()[0]
+    assert "cover_image" in first_item
+    assert "published_date" in first_item
+
+    # 4. Student tries to post announcement -> 403 Forbidden
+    student_post = client.post("/api/v1/university/announcements", json={
+        "title": "Unauthorized Student News",
+        "category": "Campus Milestone",
+        "content": "Should be rejected."
+    }, headers=student_headers)
+    assert student_post.status_code == 403
+
+    # 5. Admin posts announcement with photos -> 200 OK
+    admin_post = client.post("/api/v1/university/announcements", json={
+        "title": "Chanakya University Launches Advanced Center for Planetary Health & Biosciences",
+        "category": "Research Milestone",
+        "content": "Chanakya University has officially established the Center for Planetary Health, uniting molecular biologists and computational researchers.",
+        "cover_image": "/chanakya-college.png",
+        "images": [
+            {"url": "/chanakya-college.png", "caption": "Launch event at Chanakya Global Campus"}
+        ],
+        "is_featured": True
+    }, headers=admin_headers)
+    assert admin_post.status_code == 200
+    created = admin_post.json()
+    new_id = created["id"]
+    assert created["title"] == "Chanakya University Launches Advanced Center for Planetary Health & Biosciences"
+    assert created["cover_image"] == "/chanakya-college.png"
+    assert len(created["images"]) == 1
+
+    # 6. Public can read the new announcement
+    get_res = client.get(f"/api/v1/university/announcements/{new_id}")
+    assert get_res.status_code == 200
+    assert get_res.json()["title"] == created["title"]
+
+    # 7. Admin updates announcement
+    update_res = client.put(f"/api/v1/university/announcements/{new_id}", json={
+        "title": "Chanakya University Launches Advanced Center for Planetary Health (Updated)",
+        "is_featured": False
+    }, headers=admin_headers)
+    assert update_res.status_code == 200
+    assert update_res.json()["title"] == "Chanakya University Launches Advanced Center for Planetary Health (Updated)"
+    assert update_res.json()["is_featured"] is False
+
+    # 8. Admin deletes announcement
+    delete_res = client.delete(f"/api/v1/university/announcements/{new_id}", headers=admin_headers)
+    assert delete_res.status_code == 200
+    assert delete_res.json()["status"] == "success"
+
+    # 9. Verify gone
+    assert client.get(f"/api/v1/university/announcements/{new_id}").status_code == 404
+
+
+def test_cloudflare_r2_storage_endpoints_and_s3_flow():
+    from unittest.mock import MagicMock, patch
+    from app.infrastructure.storage.r2_storage import r2_storage
+
+    # 1. Public storage status check
+    st = client.get("/api/v1/storage/status")
+    assert st.status_code == 200
+    assert st.json()["provider"] in ("cloudflare_r2", "local_fallback")
+    assert "bucket_name" in st.json()
+
+    # 2. Authenticate as faculty
+    login_res = client.post("/api/v1/auth/login", json={
+        "email": "faculty@demo.edu",
+        "password": "demo123",
+        "role": "faculty"
+    })
+    assert login_res.status_code == 200
+    headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    # 3. Upload PDF document through /api/v1/storage/upload and stream it back
+    pdf_payload = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
+    up_res = client.post(
+        "/api/v1/storage/upload",
+        files={"file": ("unit_test_manuscript.pdf", pdf_payload, "application/pdf")},
+        data={"folder": "papers"},
+        headers=headers,
+    )
+    assert up_res.status_code == 200
+    up_data = up_res.json()
+    obj_key = up_data["object_key"]
+    assert up_data["size"] == len(pdf_payload)
+
+    stream_res = client.get(f"/api/v1/storage/objects/{obj_key}")
+    assert stream_res.status_code == 200
+    assert stream_res.content == pdf_payload
+
+    # Cleanup
+    r2_storage.delete_file(obj_key)
+    assert client.get(f"/api/v1/storage/objects/{obj_key}").status_code == 404
+
+    # 4. Verify Cloudflare R2 S3v4 mocked client path (put_object, head_bucket, presigned PUT, public URL, delete)
+    mock_s3 = MagicMock()
+    mock_s3.generate_presigned_url.return_value = "https://mock.r2.cloudflarestorage.com/presigned-put"
+    mock_s3.get_object.return_value = {
+        "Body": MagicMock(read=lambda: pdf_payload),
+        "ContentType": "application/pdf",
+    }
+
+    orig_cfg = (r2_storage.is_configured, r2_storage.public_url, r2_storage.endpoint_url, r2_storage.bucket_name)
+    try:
+        r2_storage.is_configured = True
+        r2_storage.endpoint_url = "https://acct123.r2.cloudflarestorage.com"
+        r2_storage.bucket_name = "chanakya-research-papers"
+        r2_storage.public_url = "https://pub-demo.r2.dev"
+
+        with patch.object(r2_storage, "_get_s3_client", return_value=mock_s3):
+            status_live = client.get("/api/v1/storage/status?verify=true")
+            assert status_live.status_code == 200
+            assert status_live.json()["provider"] == "cloudflare_r2"
+            assert status_live.json()["remote_reachable"] is True
+
+            presign = client.post(
+                "/api/v1/storage/presign-upload",
+                json={"filename": "dataset.pdf", "content_type": "application/pdf", "folder": "papers"},
+                headers=headers,
+            )
+            assert presign.status_code == 200
+            pdata = presign.json()
+            assert pdata["supported"] is True
+            assert pdata["method"] == "PUT"
+            assert pdata["public_url"].startswith("https://pub-demo.r2.dev/papers/")
+
+            uploaded_url = r2_storage.upload_file(pdf_payload, "papers/mock_test.pdf", "application/pdf")
+            assert uploaded_url == "https://pub-demo.r2.dev/papers/mock_test.pdf"
+            mock_s3.put_object.assert_called_once()
+
+            r2_storage.delete_file(uploaded_url)
+            mock_s3.delete_object.assert_called_with(Bucket="chanakya-research-papers", Key="papers/mock_test.pdf")
+    finally:
+        r2_storage.is_configured, r2_storage.public_url, r2_storage.endpoint_url, r2_storage.bucket_name = orig_cfg
+
+
+def test_paper_pdf_upload_and_admin_lakehouse_sync():
+    from app.infrastructure.storage.r2_storage import r2_storage
+    from warehouse.duckdb.warehouse_engine import WarehouseEngine
+
+    admin_login = client.post("/api/v1/auth/login", json={
+        "email": "admin@demo.edu",
+        "password": "demo123",
+        "role": "admin"
+    })
+    assert admin_login.status_code == 200
+    headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+    # 1. Attach PDF manuscript to an existing paper and restore original metadata
+    first_paper_id = next(iter(db.papers.keys()))
+    orig_pdf_url = db.papers[first_paper_id].get("pdf_url")
+    orig_obj_key = db.papers[first_paper_id].get("object_key")
+
+    pdf_bytes = b"%PDF-1.4\n%Chanakya Manuscript Test\n%%EOF\n"
+    try:
+        up_pdf = client.post(
+            f"/api/v1/papers/{first_paper_id}/upload-pdf",
+            files={"file": ("manuscript.pdf", pdf_bytes, "application/pdf")},
+            headers=headers,
+        )
+        assert up_pdf.status_code == 200
+        pdf_meta = up_pdf.json()
+        assert pdf_meta["status"] == "success"
+        assert pdf_meta["object_key"].startswith(f"papers/{first_paper_id}/")
+        r2_storage.delete_file(pdf_meta["object_key"])
+    finally:
+        if orig_pdf_url is not None:
+            db.papers[first_paper_id]["pdf_url"] = orig_pdf_url
+        if orig_obj_key is None:
+            db.papers[first_paper_id].pop("object_key", None)
+        else:
+            db.papers[first_paper_id]["object_key"] = orig_obj_key
+        db.save()
+
+    # 2. Admin list + sync Gold Parquet & backup snapshot to storage
+    sync_res = client.post("/api/v1/storage/sync-lakehouse", headers=headers)
+    assert sync_res.status_code == 200
+    sdata = sync_res.json()
+    assert sdata["status"] == "SUCCESS"
+    assert len(sdata["gold_parquet_objects"]) == 4
+
+    list_res = client.get("/api/v1/storage/list?prefix=lakehouse/gold", headers=headers)
+    assert list_res.status_code == 200
+    assert list_res.json()["count"] >= 4
+
+    # Cleanup test fallback sync files so fallback dir stays tidy
+    for item in sdata["gold_parquet_objects"]:
+        r2_storage.delete_file(item["key"])
+    r2_storage.delete_file("backups/operational_store.json")
+
+    # 3. Verify fresh empty WarehouseEngine auto-hydrates cleanly without pandas
+    mem_wh = WarehouseEngine(db_path=":memory:")
+    mem_wh.ensure_populated(db)
+    assert len(mem_wh.get_department_rankings()) == 6
+    assert "department_id,event_type" in mem_wh.export_analytics_csv()
+
+
+def test_vercel_serverless_entrypoint_import():
+    import os
+    import sys
+
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+    from api.index import app as vercel_app
+
+    v_client = TestClient(vercel_app)
+    assert v_client.get("/health").status_code == 200
+    assert v_client.get("/api/v1/storage/status").status_code == 200
+    assert "/api/v1/storage/status" in vercel_app.openapi()["paths"]
+
+
+
+
+

@@ -16,45 +16,45 @@ describe('Chanakya Research Commons State Store', () => {
       result.current.setCurrentUser('faculty');
     });
     expect(result.current.currentUser?.role).toBe('faculty');
-    expect(result.current.currentUser?.name).toBe('Dr. Meenakshi Sundaram');
+    expect(result.current.currentUser?.name).toBe('Prof. H. S. Subramanya');
 
     act(() => {
       result.current.setCurrentUser('researcher');
     });
     expect(result.current.currentUser?.role).toBe('researcher');
-    expect(result.current.currentUser?.name).toBe('Dr. Vikramaditya Roy');
+    expect(result.current.currentUser?.name).toBe('Dr. Krishna Kurthkoti');
 
     act(() => {
       result.current.setCurrentUser('admin');
     });
     expect(result.current.currentUser?.role).toBe('admin');
-    expect(result.current.currentUser?.name).toBe('Prof. K. R. Chanakya Murthy');
+    expect(result.current.currentUser?.name).toBe('Dr. Sushant T. Joshi');
 
     act(() => {
       result.current.setCurrentUser('student');
     });
     expect(result.current.currentUser?.role).toBe('student');
-    expect(result.current.currentUser?.name).toBe('Aarav Sharma');
+    expect(result.current.currentUser?.name).toBe('Ananya Deshpande');
   });
 
   it('toggles paper save status and persists savedByCount', () => {
     const { result } = renderHook(() => useAppStore());
     const paperId = result.current.papers[0].id;
-    const initialSaved = result.current.papers[0].isSaved;
+    const initialSaved = !!result.current.papers[0].isSaved;
     const initialCount = result.current.papers[0].savedByCount;
 
     act(() => {
       result.current.toggleSavePaper(paperId);
     });
     const updatedPaper = result.current.papers.find(p => p.id === paperId);
-    expect(updatedPaper?.isSaved).toBe(!initialSaved);
+    expect(!!updatedPaper?.isSaved).toBe(!initialSaved);
 
     // Toggle back
     act(() => {
       result.current.toggleSavePaper(paperId);
     });
     const restoredPaper = result.current.papers.find(p => p.id === paperId);
-    expect(restoredPaper?.isSaved).toBe(initialSaved);
+    expect(!!restoredPaper?.isSaved).toBe(initialSaved);
     expect(restoredPaper?.savedByCount).toBe(initialCount);
   });
 

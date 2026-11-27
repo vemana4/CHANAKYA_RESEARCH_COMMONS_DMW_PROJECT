@@ -24,7 +24,7 @@ export const UniversityLogo: React.FC<UniversityLogoProps> = ({
     return (
       <div className={`relative flex items-center justify-center rounded-2xl overflow-hidden p-0.5 shrink-0 ${iconSizeMap[size]} ${className}`}>
         <img
-          src="/chanakya-logo.png"
+          src="/official/icons/favicon.png"
           alt="Chanakya University Emblem"
           className="w-full h-full object-contain filter drop-shadow-xs"
         />
@@ -42,15 +42,15 @@ export const UniversityLogo: React.FC<UniversityLogoProps> = ({
 
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
-      {/* Light mode logo with dark navy text */}
+      {/* Light mode official university SVG logo */}
       <img
-        src="/chanakya-full-logo.png"
+        src="/official/icons/chanakya-university.svg"
         alt="Chanakya University"
         className={`${fullHeightMap[size]} w-auto object-contain block dark:hidden`}
       />
-      {/* Dark mode logo with crisp white/ivory text */}
+      {/* Dark mode official university white SVG logo */}
       <img
-        src="/chanakya-full-logo-dark.png"
+        src="/official/icons/chanakya-university-white.svg"
         alt="Chanakya University"
         className={`${fullHeightMap[size]} w-auto object-contain hidden dark:block`}
       />

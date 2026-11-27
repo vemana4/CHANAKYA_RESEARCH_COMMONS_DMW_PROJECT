@@ -4,7 +4,13 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { RoleBadge } from '../src/components/common/RoleBadge';
 import { PaperCard } from '../src/components/papers/PaperCard';
-import { MOCK_PAPERS } from '../src/mock-data';
+import { PostCard, PostCardSkeleton } from '../src/components/posts/PostCard';
+import { PostImageGallery } from '../src/components/posts/PostImageGallery';
+import { ProfilePhotoEditModal } from '../src/components/profile/ProfilePhotoEditModal';
+import { UniversityNewsSection } from '../src/components/news/UniversityNewsSection';
+import { ChanakyaSocialFollow, CHANAKYA_OFFICIAL_SOCIAL_LINKS } from '../src/components/common/ChanakyaSocialFollow';
+import { MOCK_PAPERS, MOCK_POSTS } from '../src/mock-data';
+import { PostImage } from '../src/types';
 
 describe('Chanakya UI Components', () => {
   it('renders role badges correctly for all 4 personas', () => {
@@ -42,5 +48,198 @@ describe('Chanakya UI Components', () => {
 
     // Citations count exists
     expect(screen.getByText(samplePaper.citationCount.toString())).toBeInTheDocument();
+  });
+
+  it('renders redesigned PostCard with author metadata, content type badge, and interactions', () => {
+    const samplePost = MOCK_POSTS[0];
+    render(
+      <BrowserRouter>
+        <PostCard post={samplePost} />
+      </BrowserRouter>
+    );
+
+    // Author and Title exist
+    expect(screen.getByText(samplePost.authorName)).toBeInTheDocument();
+    expect(screen.getByText(samplePost.title)).toBeInTheDocument();
+
+    // Department exists
+    expect(screen.getByText(samplePost.authorDept)).toBeInTheDocument();
+
+    // Attached paper preview exists
+    if (samplePost.attachedPaper) {
+      expect(screen.getByText(samplePost.attachedPaper.title)).toBeInTheDocument();
+      expect(screen.getByText(/Attached Scholarly Paper/i)).toBeInTheDocument();
+    }
+
+    // Upvote count button exists
+    expect(screen.getByText(samplePost.upvotes.toString())).toBeInTheDocument();
+
+    // Comments toggle exists
+    expect(screen.getByText(/comment/i)).toBeInTheDocument();
+  });
+
+  it('renders PostCardSkeleton loading placeholder', () => {
+    const { container } = render(<PostCardSkeleton />);
+    expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
+  });
+
+  it('renders PostImageGallery with single image and opens fullscreen lightbox', () => {
+    const sampleImages: PostImage[] = [
+      {
+        id: 'img-1',
+        url: 'https://images.unsplash.com/photo-1507668077129-56e32842fceb?auto=format&fit=crop&q=80&w=600',
+        caption: 'Figure 1. Single-cell graph embedding results',
+        altText: 'Microscopy cell analysis',
+        width: 1280,
+        height: 720,
+      }
+    ];
+
+    render(<PostImageGallery images={sampleImages} title="Test Research Post" />);
+
+    // Caption exists
+    expect(screen.getByText('Figure 1. Single-cell graph embedding results')).toBeInTheDocument();
+
+    // Click to open lightbox
+    const imgEl = screen.getByAltText('Microscopy cell analysis');
+    expect(imgEl).toBeInTheDocument();
+    fireEvent.click(imgEl);
+
+    // Lightbox modal elements
+    expect(screen.getByText('1 / 1')).toBeInTheDocument();
+    expect(screen.getByTitle('Close viewer (Esc)')).toBeInTheDocument();
+
+    // Close lightbox
+    fireEvent.click(screen.getByTitle('Close viewer (Esc)'));
+    expect(screen.queryByTitle('Close viewer (Esc)')).not.toBeInTheDocument();
+  });
+
+  it('renders PostImageGallery with multiple images and adaptive layout', () => {
+    const multiImages: PostImage[] = [
+      { id: '1', url: 'https://example.com/1.jpg', caption: 'Fig 1' },
+      { id: '2', url: 'https://example.com/2.jpg', caption: 'Fig 2' },
+      { id: '3', url: 'https://example.com/3.jpg', caption: 'Fig 3' },
+      { id: '4', url: 'https://example.com/4.jpg', caption: 'Fig 4' },
+      { id: '5', url: 'https://example.com/5.jpg', caption: 'Fig 5' },
+    ];
+
+    render(<PostImageGallery images={multiImages} title="Multi Photo Test" />);
+
+    // More overlay badge "+2" and "View Gallery" exists for 5 images (3 shown + 2 hidden)
+    expect(screen.getByText('+2')).toBeInTheDocument();
+    expect(screen.getByText('View Gallery')).toBeInTheDocument();
+  });
+
+  it('renders PostCard with embedded image gallery and tags navigation', () => {
+    const postWithImages = {
+      ...MOCK_POSTS[0],
+      images: [
+        {
+          id: 'img-post-1',
+          url: 'https://example.com/research-figure.png',
+          caption: 'Figure 1: Latent representation heat map',
+          altText: 'Heat map representation'
+        }
+      ]
+    };
+
+    render(
+      <BrowserRouter>
+        <PostCard post={postWithImages} />
+      </BrowserRouter>
+    );
+
+    expect(screen.getByText('Figure 1: Latent representation heat map')).toBeInTheDocument();
+    expect(screen.getByAltText('Heat map representation')).toBeInTheDocument();
+  });
+
+  it('renders ProfilePhotoEditModal with upload, academic presets, and initials tabs', () => {
+    let closed = false;
+    render(
+      <ProfilePhotoEditModal
+        isOpen={true}
+        onClose={() => { closed = true; }}
+      />
+    );
+
+    // Header exists
+    expect(screen.getByText('Edit Scholar Profile Photo')).toBeInTheDocument();
+
+    // Tabs exist
+    expect(screen.getByText('Upload Photo')).toBeInTheDocument();
+    expect(screen.getByText('Academic Presets')).toBeInTheDocument();
+    expect(screen.getByText('Initials Avatar')).toBeInTheDocument();
+
+    // Switch to Presets tab
+    fireEvent.click(screen.getByText('Academic Presets'));
+    expect(screen.getByText('Select a professional verified headshot portrait:')).toBeInTheDocument();
+
+    // Switch to Initials tab
+    fireEvent.click(screen.getByText('Initials Avatar'));
+    expect(screen.getByText('Chanakya Navy')).toBeInTheDocument();
+    expect(screen.getByText('Royal Gold')).toBeInTheDocument();
+
+    // Cancel closes modal
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(closed).toBe(true);
+  });
+
+  it('renders UniversityNewsSection with verified happenings, categories, and cover photos', () => {
+    render(
+      <BrowserRouter>
+        <UniversityNewsSection showAdminControls={false} />
+      </BrowserRouter>
+    );
+
+    // Section title
+    expect(screen.getByText('Happenings at Chanakya University')).toBeInTheDocument();
+    expect(screen.getByText('University News, Milestones & Research Updates')).toBeInTheDocument();
+
+    // Categories exist
+    expect(screen.getByText('All Happenings')).toBeInTheDocument();
+    expect(screen.getAllByText('Campus Milestone')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Academic Conference')[0]).toBeInTheDocument();
+
+    // Featured news story headline exists
+    expect(screen.getByText('Inauguration of New Multidisciplinary Academic Complex at Global Campus')).toBeInTheDocument();
+
+    // Official portal link
+    expect(screen.getByText('Official Happenings Portal')).toBeInTheDocument();
+  });
+
+  it('renders ChanakyaSocialFollow with exact official social icons and verified URLs', () => {
+    render(<ChanakyaSocialFollow size="md" />);
+
+    // Must have 6 social channel items defined
+    expect(CHANAKYA_OFFICIAL_SOCIAL_LINKS).toHaveLength(6);
+
+    // Verify Facebook
+    const fbLink = screen.getByLabelText('Facebook');
+    expect(fbLink).toHaveAttribute('href', 'https://www.facebook.com/ChanakyaUniversity/');
+    expect(fbLink).toHaveAttribute('target', '_blank');
+
+    // Verify Twitter / X
+    const twLink = screen.getByLabelText('Twitter / X');
+    expect(twLink).toHaveAttribute('href', 'https://twitter.com/ChanakyaUni');
+    expect(twLink).toHaveAttribute('target', '_blank');
+
+    // Verify Instagram
+    const igLink = screen.getByLabelText('Instagram');
+    expect(igLink).toHaveAttribute('href', 'https://www.instagram.com/chanakyauniversity/');
+    expect(igLink).toHaveAttribute('target', '_blank');
+
+    // Verify YouTube
+    const ytLink = screen.getByLabelText('YouTube');
+    expect(ytLink).toHaveAttribute('href', 'https://www.youtube.com/channel/UCxilAW-KmCq3cPMucX6iwAw');
+    expect(ytLink).toHaveAttribute('target', '_blank');
+
+    // Verify WhatsApp
+    const waLink = screen.getByLabelText('WhatsApp');
+    expect(waLink).toHaveAttribute('href', 'https://wa.me/919513227741');
+    expect(waLink).toHaveAttribute('target', '_blank');
+
+    // Verify Phone Helpline / Contact
+    const phoneLink = screen.getByLabelText('Contact');
+    expect(phoneLink).toHaveAttribute('href', 'https://chanakyauniversity.edu.in/contact/');
   });
 });

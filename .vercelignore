@@ -1,0 +1,16 @@
+# Exclude local dev artifacts, heavy caches, and docs from Vercel serverless bundles
+node_modules
+backend/.venv
+backend/tests
+backend/data/storage_r2_fallback
+backend/data/lakehouse
+backend/data/*.duckdb
+backend/data/*.duckdb.wal
+docs
+tests
+supabase
+*.pdf
+*.docx
+.pytest_cache
+__pycache__
+.DS_Store

@@ -5,7 +5,9 @@ import httpx
 from app.config import settings
 
 class UpstashCache:
-    """Upstash Serverless Redis client with fallback in-memory dictionary cache."""
+    """Upstash Serverless Redis client with fallback in-memory dictionary cache.
+    Uses standard Upstash REST command protocol: POST / with [COMMAND, ...args]
+    """
     
     def __init__(self):
         self.rest_url = settings.UPSTASH_REDIS_REST_URL
@@ -16,12 +18,21 @@ class UpstashCache:
     def get(self, key: str) -> Optional[Any]:
         if self.is_connected:
             try:
-                headers = {"Authorization": f"Bearer {self.rest_token}"}
-                resp = httpx.get(f"{self.rest_url}/get/{key}", headers=headers, timeout=2.0)
+                headers = {
+                    "Authorization": f"Bearer {self.rest_token}",
+                    "Content-Type": "application/json"
+                }
+                resp = httpx.post(
+                    self.rest_url,
+                    headers=headers,
+                    json=["GET", key],
+                    timeout=2.0
+                )
                 if resp.status_code == 200:
-                    data = resp.json().get("result")
-                    return json.loads(data) if data else None
-            except Exception:
+                    raw = resp.json().get("result")
+                    if raw:
+                        return json.loads(raw)
+            except Exception as e:
                 pass # fallback to local
         
         # Local fallback
@@ -37,12 +48,20 @@ class UpstashCache:
         val_str = json.dumps(value)
         if self.is_connected:
             try:
-                headers = {"Authorization": f"Bearer {self.rest_token}"}
-                url = f"{self.rest_url}/set/{key}/{val_str}"
+                headers = {
+                    "Authorization": f"Bearer {self.rest_token}",
+                    "Content-Type": "application/json"
+                }
+                command = ["SET", key, val_str]
                 if ttl_seconds:
-                    url += f"?ex={ttl_seconds}"
-                httpx.get(url, headers=headers, timeout=2.0)
-            except Exception:
+                    command.extend(["EX", ttl_seconds])
+                httpx.post(
+                    self.rest_url,
+                    headers=headers,
+                    json=command,
+                    timeout=2.5
+                )
+            except Exception as e:
                 pass
         
         # Local fallback

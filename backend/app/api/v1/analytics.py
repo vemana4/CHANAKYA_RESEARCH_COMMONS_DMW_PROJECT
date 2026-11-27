@@ -42,3 +42,13 @@ def export_analytics_csv(user: CurrentUser = Depends(require_role(["admin"]))):
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=chanakya_institutional_analytics.csv"}
     )
+
+@router.post("/export-parquet")
+def export_lakehouse_parquet_files(user: CurrentUser = Depends(require_role(["admin"]))):
+    warehouse.export_lakehouse_parquet()
+    return {
+        "status": "SUCCESS",
+        "format": "Apache Parquet (Snappy compressed)",
+        "destination": "backend/data/lakehouse/gold/",
+        "tables": ["dim_department", "dim_user", "dim_paper", "fact_research_activity"]
+    }

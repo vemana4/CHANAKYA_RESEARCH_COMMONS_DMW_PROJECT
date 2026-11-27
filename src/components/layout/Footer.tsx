@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Mail, MapPin, Phone } from 'lucide-react';
 import { UniversityLogo } from '../common/UniversityLogo';
+import { ChanakyaSocialFollow } from '../common/ChanakyaSocialFollow';
 
 export const Footer: React.FC = () => {
   return (
@@ -26,6 +27,12 @@ export const Footer: React.FC = () => {
                 <Mail className="w-3.5 h-3.5 text-chanakya-gold shrink-0" />
                 research.commons@chanakyauniversity.edu.in
               </p>
+            </div>
+            <div className="pt-2">
+              <p className="text-[11px] font-semibold text-chanakya-navy dark:text-chanakya-gold mb-1.5">
+                Official Channels
+              </p>
+              <ChanakyaSocialFollow size="sm" variant="outline" />
             </div>
           </div>
 

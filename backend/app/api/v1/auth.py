@@ -60,6 +60,10 @@ def login(req: LoginRequest):
             }
             db.save()
 
+    # Check account status
+    if user and user.get("status") == "suspended":
+        raise AuthenticationError("Account suspended by university administrator. Contact registry.")
+
     access_token = create_access_token(user["id"], user["role"])
     refresh_token = create_refresh_token(user["id"], user["role"])
     profile = db.profiles.get(user["id"], {})

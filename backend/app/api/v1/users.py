@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from typing import Optional, List
 from pydantic import BaseModel
+import secrets
 from app.infrastructure.database.repository import db
-from app.core.permissions import get_current_user, CurrentUser
+from app.core.permissions import get_current_user, require_role, CurrentUser
+from app.core.security import get_password_hash
+from app.infrastructure.storage.r2_storage import r2_storage
 
 router = APIRouter(prefix="/users", tags=["Members & Profiles"])
 
@@ -12,30 +15,53 @@ class ProfileUpdateRequest(BaseModel):
     department: Optional[str] = None
     research_interests: Optional[List[str]] = None
     bio: Optional[str] = None
+    avatar: Optional[str] = None
+
+class AdminRoleUpdateRequest(BaseModel):
+    role: str
+
+class AdminStatusUpdateRequest(BaseModel):
+    status: str
+
+class AdminVerifyUpdateRequest(BaseModel):
+    is_verified: bool
 
 @router.get("")
 def list_members(
     role: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
-    limit: int = 50
+    status: Optional[str] = Query(None),
+    limit: int = 100
 ):
     results = []
     for u_id, prof in db.profiles.items():
-        if role and prof.get("role") != role:
+        user_record = db.users.get(u_id, {})
+        u_role = prof.get("role", user_record.get("role", "student"))
+        u_status = user_record.get("status", "active")
+
+        if role and role.lower() != "all" and u_role != role.lower():
             continue
-        if department and prof.get("department") != department:
+        if department and department.lower() != "all" and prof.get("department") != department:
+            continue
+        if status and status.lower() != "all" and u_status != status.lower():
             continue
         
         followers = len(db.follows.get(u_id, set()))
         results.append({
             "id": u_id,
-            "name": prof.get("name"),
-            "role": prof.get("role", "researcher"),
-            "department": prof.get("department"),
-            "designation": prof.get("designation"),
+            "name": prof.get("name", "Scholar"),
+            "email": user_record.get("email", f"{u_id}@chanakyauniversity.edu.in"),
+            "role": u_role,
+            "school": prof.get("school", "School of Biosciences"),
+            "department": prof.get("department", "General Academics"),
+            "designation": prof.get("designation", "Scholar"),
+            "avatar": prof.get("avatar") or "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250",
             "research_interests": prof.get("research_interests", []),
             "followers_count": followers,
-            "publications_count": prof.get("publications_count", 0)
+            "publications_count": prof.get("publications_count", 0),
+            "status": u_status,
+            "is_verified": prof.get("is_verified", True),
+            "joined_date": user_record.get("created_at", "2024-01-01T00:00:00Z")[:10]
         })
     return results[:limit]
 
@@ -52,6 +78,7 @@ def get_user_profile(user_id: str):
         "role": prof.get("role"),
         "department": prof.get("department"),
         "designation": prof.get("designation"),
+        "avatar": prof.get("avatar"),
         "research_interests": prof.get("research_interests", []),
         "bio": prof.get("bio", ""),
         "followers_count": followers,
@@ -66,10 +93,68 @@ def update_profile(req: ProfileUpdateRequest, user: CurrentUser = Depends(get_cu
     if req.department is not None: prof["department"] = req.department
     if req.research_interests is not None: prof["research_interests"] = req.research_interests
     if req.bio is not None: prof["bio"] = req.bio
+    if req.avatar is not None: prof["avatar"] = req.avatar
 
     db.profiles[user.id] = prof
     db.save()
+
+    # Sync to Supabase
+    db.mutate_supabase("profiles", {
+        "id": user.id,
+        "name": prof.get("name"),
+        "avatar": prof.get("avatar"),
+        "department": prof.get("department"),
+        "bio": prof.get("bio")
+    })
+
     return {"message": "Profile updated successfully", "profile": prof}
+
+@router.post("/me/avatar")
+async def upload_user_avatar(
+    file: UploadFile = File(...),
+    user: CurrentUser = Depends(get_current_user)
+):
+    """Upload new profile photo to Cloudflare R2 / S3 storage with local fallback."""
+    allowed_types = ["image/jpeg", "image/png", "image/webp", "image/jpg"]
+    if file.content_type and file.content_type.lower() not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported format '{file.content_type}'. Please upload JPG, PNG, or WebP images."
+        )
+
+    content = await file.read()
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Avatar image exceeds maximum 10MB limit.")
+
+    try:
+        meta = r2_storage.upload_image(
+            content,
+            f"avatar_{user.id}_{file.filename or 'photo.jpg'}",
+            content_type=file.content_type
+        )
+        avatar_url = meta.get("url")
+
+        prof = db.profiles.get(user.id, {})
+        prof["avatar"] = avatar_url
+        db.profiles[user.id] = prof
+        db.save()
+
+        # Sync to Supabase
+        db.mutate_supabase("profiles", {
+            "id": user.id,
+            "avatar": avatar_url
+        })
+
+        db.publish_outbox("profile.avatar_updated", user.id, {"avatar_url": avatar_url})
+        return {
+            "status": "success",
+            "avatar_url": avatar_url,
+            "thumbnail_url": meta.get("thumbnail_url", avatar_url),
+            "width": meta.get("width"),
+            "height": meta.get("height")
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 @router.post("/{user_id}/follow")
 def follow_member(user_id: str, current_user: CurrentUser = Depends(get_current_user)):
@@ -90,3 +175,146 @@ def unfollow_member(user_id: str, current_user: CurrentUser = Depends(get_curren
         db.follows[user_id].remove(current_user.id)
         db.save()
     return {"message": "Unfollowed successfully"}
+
+# ==============================================================================
+# ADMINISTRATOR USER CONTROL & DELETION ENDPOINTS
+# ==============================================================================
+
+@router.delete("/{user_id}")
+def delete_user(user_id: str, admin: CurrentUser = Depends(require_role(["admin"]))):
+    """Admin-only permanent deletion of user account and all cascaded research entities."""
+    if admin.id == user_id:
+        raise HTTPException(status_code=400, detail="Administrators cannot delete their own active session account.")
+    
+    success = db.delete_user(user_id, admin_id=admin.id)
+    if not success:
+        raise HTTPException(status_code=404, detail="User account not found in university records.")
+    
+    return {
+        "status": "success",
+        "message": f"User '{user_id}' and all associated profile, saves, and discussion records permanently deleted."
+    }
+
+@router.patch("/{user_id}/role")
+def update_user_role(
+    user_id: str,
+    req: AdminRoleUpdateRequest,
+    admin: CurrentUser = Depends(require_role(["admin"]))
+):
+    """Admin-only modification of user track / role assignment."""
+    valid_roles = ["student", "faculty", "researcher", "admin"]
+    if req.role.lower() not in valid_roles:
+        raise HTTPException(status_code=400, detail=f"Invalid role '{req.role}'. Must be one of {valid_roles}")
+    
+    user = db.users.get(user_id)
+    prof = db.profiles.get(user_id)
+    if not user and not prof:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    new_role = req.role.lower()
+    if user:
+        user["role"] = new_role
+    if prof:
+        prof["role"] = new_role
+    
+    db.save()
+    db.record_audit(
+        actor_id=admin.id,
+        action="ADMIN_UPDATE_USER_ROLE",
+        resource=user_id,
+        details={"new_role": new_role}
+    )
+    db.mutate_supabase("users", {"id": user_id, "role": new_role})
+    db.mutate_supabase("profiles", {"user_id": user_id, "role": new_role})
+
+    return {
+        "status": "success",
+        "message": f"Role for user '{user_id}' updated to '{new_role}'.",
+        "user_id": user_id,
+        "new_role": new_role
+    }
+
+@router.patch("/{user_id}/status")
+def update_user_status(
+    user_id: str,
+    req: AdminStatusUpdateRequest,
+    admin: CurrentUser = Depends(require_role(["admin"]))
+):
+    """Admin-only account status control (active, suspended, pending)."""
+    valid_statuses = ["active", "suspended", "pending"]
+    if req.status.lower() not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status '{req.status}'. Must be one of {valid_statuses}")
+    
+    if admin.id == user_id and req.status.lower() == "suspended":
+        raise HTTPException(status_code=400, detail="Administrators cannot suspend their own active account.")
+    
+    user = db.users.get(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    new_status = req.status.lower()
+    user["status"] = new_status
+    db.save()
+    db.record_audit(
+        actor_id=admin.id,
+        action="ADMIN_UPDATE_USER_STATUS",
+        resource=user_id,
+        details={"new_status": new_status}
+    )
+
+    return {
+        "status": "success",
+        "message": f"Account status for '{user_id}' set to '{new_status}'.",
+        "user_id": user_id,
+        "account_status": new_status
+    }
+
+@router.patch("/{user_id}/verify")
+def update_user_verification(
+    user_id: str,
+    req: AdminVerifyUpdateRequest,
+    admin: CurrentUser = Depends(require_role(["admin"]))
+):
+    """Admin-only toggle of scholar verification badge."""
+    prof = db.profiles.get(user_id)
+    if not prof:
+        raise HTTPException(status_code=404, detail="User profile not found")
+    
+    prof["is_verified"] = req.is_verified
+    db.save()
+    db.record_audit(
+        actor_id=admin.id,
+        action="ADMIN_UPDATE_VERIFICATION",
+        resource=user_id,
+        details={"is_verified": req.is_verified}
+    )
+    return {
+        "status": "success",
+        "message": f"Verification badge for '{user_id}' set to {req.is_verified}.",
+        "is_verified": req.is_verified
+    }
+
+@router.post("/{user_id}/reset-password")
+def reset_user_password(
+    user_id: str,
+    admin: CurrentUser = Depends(require_role(["admin"]))
+):
+    """Admin-only password reset token and temporary password generation."""
+    user = db.users.get(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    temp_pass = f"CU-{secrets.token_hex(4).upper()}#"
+    user["password_hash"] = get_password_hash(temp_pass)
+    db.save()
+    db.record_audit(
+        actor_id=admin.id,
+        action="ADMIN_RESET_USER_PASSWORD",
+        resource=user_id,
+        details={"target_email": user.get("email")}
+    )
+    return {
+        "status": "success",
+        "message": f"Password reset successfully for '{user_id}'.",
+        "temporary_password": temp_pass
+    }

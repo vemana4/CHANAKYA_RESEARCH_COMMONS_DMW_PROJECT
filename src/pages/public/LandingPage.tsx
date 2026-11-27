@@ -18,9 +18,13 @@ import {
   Building2,
   CheckCircle2,
   Bookmark,
-  MapPin
+  MapPin,
+  ExternalLink
 } from 'lucide-react';
 import { UserRole } from '../../types';
+import { UniversityNewsSection } from '../../components/news/UniversityNewsSection';
+import { ChanakyaHeroCarousel } from '../../components/news/ChanakyaHeroCarousel';
+import { ChanakyaAnnouncementTicker } from '../../components/news/ChanakyaAnnouncementTicker';
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -45,8 +49,14 @@ export const LandingPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-16 animate-fade-in pb-12">
+    <div className="space-y-12 animate-fade-in pb-12">
       
+      {/* Official Hero Banner Carousel (Ascent Newsletter, CLaWS Space-Based Lake Monitoring) */}
+      <ChanakyaHeroCarousel />
+
+      {/* Continuous Scrolling Official Announcements Ticker */}
+      <ChanakyaAnnouncementTicker />
+
       {/* Hero Section with Campus Background */}
       <section className="relative overflow-hidden pt-12 pb-16 sm:pb-24 border-b border-chanakya-border dark:border-chanakya-dark-border shadow-inner">
         {/* Campus Background Image with Overlay */}
@@ -188,6 +198,116 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Official Chanakya Pillars & Initiatives with Authentic Icons */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          
+          {/* Global Engagement */}
+          <a
+            href="https://chanakyauniversity.edu.in/global-engagement/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-6 rounded-3xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border hover:border-amber-400 dark:hover:border-amber-400 shadow-xs hover:shadow-md transition-all flex items-start gap-4 group"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 p-2.5 shrink-0 border border-amber-200/60 dark:border-amber-800/60 group-hover:scale-105 transition-transform flex items-center justify-center">
+              <img
+                src="/official/icons/icon-global-engagement.png"
+                alt="Global Engagement"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-serif font-bold text-sm text-chanakya-navy dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors flex items-center gap-1">
+                <span>Global Engagement</span>
+                <ExternalLink className="w-3 h-3 opacity-60" />
+              </h3>
+              <p className="text-xs text-chanakya-slate leading-relaxed">
+                International research consortia, bilateral university partnerships, and scholar exchange programs.
+              </p>
+            </div>
+          </a>
+
+          {/* Scholarships & Fellowships */}
+          <a
+            href="https://chanakyauniversity.edu.in/admissions/scholarships/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-6 rounded-3xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border hover:border-blue-400 dark:hover:border-blue-400 shadow-xs hover:shadow-md transition-all flex items-start gap-4 group"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/40 p-2.5 shrink-0 border border-blue-200/60 dark:border-blue-800/60 group-hover:scale-105 transition-transform flex items-center justify-center">
+              <img
+                src="/official/icons/icon-sholarship.png"
+                alt="Scholarships & Fellowships"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-serif font-bold text-sm text-chanakya-navy dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors flex items-center gap-1">
+                <span>Scholarships & Grants</span>
+                <ExternalLink className="w-3 h-3 opacity-60" />
+              </h3>
+              <p className="text-xs text-chanakya-slate leading-relaxed">
+                Merit-based research stipends, ICMR grants, doctoral research fellowships, and institutional aid.
+              </p>
+            </div>
+          </a>
+
+          {/* Careers & Research Placement */}
+          <a
+            href="https://chanakyauniversity.edu.in/careers/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-6 rounded-3xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border hover:border-emerald-400 dark:hover:border-emerald-400 shadow-xs hover:shadow-md transition-all flex items-start gap-4 group"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 p-2.5 shrink-0 border border-emerald-200/60 dark:border-emerald-800/60 group-hover:scale-105 transition-transform flex items-center justify-center">
+              <img
+                src="/official/icons/icon-career.png"
+                alt="Career & Innovation"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-serif font-bold text-sm text-chanakya-navy dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors flex items-center gap-1">
+                <span>Careers & R&D Hub</span>
+                <ExternalLink className="w-3 h-3 opacity-60" />
+              </h3>
+              <p className="text-xs text-chanakya-slate leading-relaxed">
+                Industry research placements, enterprise innovation labs, and academic faculty openings.
+              </p>
+            </div>
+          </a>
+
+          {/* Social Observatory & Sustainability */}
+          <a
+            href="https://chanakyauniversity.edu.in/centres/centre-for-sustainable-development/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-6 rounded-3xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border hover:border-cyan-400 dark:hover:border-cyan-400 shadow-xs hover:shadow-md transition-all flex items-start gap-4 group"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-cyan-50 dark:bg-cyan-950/40 p-2.5 shrink-0 border border-cyan-200/60 dark:border-cyan-800/60 group-hover:scale-105 transition-transform flex items-center justify-center">
+              <img
+                src="/official/icons/social-observatory-icon.png"
+                alt="Social Observatory"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-serif font-bold text-sm text-chanakya-navy dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors flex items-center gap-1">
+                <span>Social Observatory</span>
+                <ExternalLink className="w-3 h-3 opacity-60" />
+              </h3>
+              <p className="text-xs text-chanakya-slate leading-relaxed">
+                Space-based lake monitoring (CLaWS), climate observation data, and sustainable development index.
+              </p>
+            </div>
+          </a>
+
+        </div>
+      </section>
+
+      {/* Happenings at Chanakya University (University News & Events with Photography) */}
+      <UniversityNewsSection />
 
       {/* Featured University Publications */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">

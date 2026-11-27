@@ -21,19 +21,19 @@ export const FacultyDashboard: React.FC = () => {
   const { currentUser, papers, members, posts } = useAppStore();
 
   const user = currentUser || {
-    id: 'user-faculty-1',
-    name: 'Dr. Meenakshi Sundaram',
+    id: 'usr-faculty-001',
+    name: 'Prof. H. S. Subramanya',
     role: 'faculty' as const,
     school: 'School of Biosciences' as const,
-    department: 'Computational Genomics & Bioinformatics',
-    designationOrProgram: 'Associate Professor & Lab Director',
-    publicationCount: 38,
-    citationCount: 1420,
-    hIndex: 19,
-    researchInterests: ['Computational Biology', 'Single-Cell RNA-seq', 'Protein Language Models', 'AlphaFold Workflows'],
+    department: 'Structural Biology & Biophysics',
+    designationOrProgram: 'Pro Vice-Chancellor & Dean, School of Biosciences',
+    publicationCount: 78,
+    citationCount: 3420,
+    hIndex: 32,
+    researchInterests: ['Structural Biology', 'Macromolecular Crystallography', 'DNA Repair Mechanisms', 'Protein-DNA Interactions'],
   };
 
-  const facultyPapers = papers.filter(p => p.authors.some(a => a.includes('Sundaram') || a.includes('Meenakshi')));
+  const facultyPapers = papers.filter(p => p.authors.some(a => a.includes('Subramanya') || (user.name && a.includes(user.name))));
   const studentScholars = members.filter(m => m.role === 'student');
   const crossCollaborators = members.filter(m => m.role === 'faculty' && m.id !== user.id).slice(0, 3);
 

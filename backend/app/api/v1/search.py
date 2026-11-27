@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from typing import Optional, List
 from app.infrastructure.database.repository import db
+from app.infrastructure.cache.upstash_cache import cache
 from ml.search.hybrid_search import HybridSearchEngine
 
 router = APIRouter(prefix="/search", tags=["F5 Unified Research Search"])
@@ -16,12 +17,24 @@ class SearchRequest(BaseModel):
 
 @router.post("")
 def execute_unified_search(req: SearchRequest):
-    return search_engine.search_unified(
+    # Check Upstash Redis cache first
+    cache_key = f"crc:search:{req.mode}:{req.query.strip().lower()}:{req.department}:{req.year}"
+    cached_result = cache.get(cache_key)
+    if cached_result:
+        cached_result["cached_by"] = "Upstash Serverless Redis"
+        return cached_result
+
+    results = search_engine.search_unified(
         query=req.query,
         mode=req.mode or "hybrid",
         department_filter=req.department,
         year_filter=req.year
     )
+
+    # Cache in Upstash Redis for 300 seconds (5 minutes)
+    cache.set(cache_key, results, ttl_seconds=300)
+    results["cached_by"] = "LIVE Compute (Now saved to Upstash Redis)"
+    return results
 
 @router.get("/suggestions")
 def get_search_suggestions(q: str = Query("")):

@@ -10,7 +10,8 @@ import {
   PlatformNotification, 
   AssistantConversation,
   PostComment,
-  CommentReply
+  CommentReply,
+  UniversityAnnouncement
 } from '../types';
 import { 
   DEMO_USERS, 
@@ -21,8 +22,10 @@ import {
   MOCK_TOPIC_TRENDS, 
   MOCK_NOTIFICATIONS, 
   MOCK_FLAGGED_ITEMS, 
-  MOCK_CONVERSATIONS 
+  MOCK_CONVERSATIONS,
+  OFFICIAL_ANNOUNCEMENTS
 } from '../mock-data';
+import { api } from '../services/api';
 
 interface AppState {
   currentUser: UserProfile | null;
@@ -36,6 +39,7 @@ interface AppState {
   flaggedItems: FlaggedItem[];
   conversations: AssistantConversation[];
   activeConversationId: string;
+  announcements: UniversityAnnouncement[];
 }
 
 const STORAGE_KEYS = {
@@ -50,6 +54,7 @@ const STORAGE_KEYS = {
   FLAGGED_ITEMS: 'crc_flagged_items',
   CONVERSATIONS: 'crc_conversations',
   ACTIVE_CONV: 'crc_active_conv',
+  ANNOUNCEMENTS: 'crc_announcements',
 };
 
 // Safe JSON parser
@@ -87,11 +92,62 @@ let globalState: AppState = {
   flaggedItems: getStorage<FlaggedItem[]>(STORAGE_KEYS.FLAGGED_ITEMS, MOCK_FLAGGED_ITEMS),
   conversations: getStorage<AssistantConversation[]>(STORAGE_KEYS.CONVERSATIONS, MOCK_CONVERSATIONS),
   activeConversationId: getStorage<string>(STORAGE_KEYS.ACTIVE_CONV, 'conv-1'),
+  announcements: getStorage<UniversityAnnouncement[]>(STORAGE_KEYS.ANNOUNCEMENTS, OFFICIAL_ANNOUNCEMENTS),
 };
 
 function notifyListeners() {
   listeners.forEach((listener) => listener());
 }
+
+// Hydrate canonical papers and announcements live from backend API
+let hasHydrated = false;
+async function hydrateFromBackend() {
+  if (hasHydrated) return;
+  hasHydrated = true;
+  try {
+    const livePapers = await api.getPapers({ limit: 200 });
+    if (livePapers && livePapers.length > 0) {
+      const mapped: ResearchPaper[] = livePapers.map((p) => ({
+        id: p.id,
+        title: p.title,
+        abstract: p.abstract,
+        authors: Array.isArray(p.authors) ? p.authors : ['Faculty Researcher'],
+        school: (p.school as any) || (p.department as any) || 'School of Mathematics and Natural Sciences',
+        department: p.department || 'Physics & Natural Sciences',
+        publicationYear: p.year || 2024,
+        source: (p.primary_source as any) || 'University Repository',
+        sources: p.sources || [p.primary_source || 'University Repository'],
+        citationCount: p.citation_count || 0,
+        savedByCount: p.saved_by_count || 0,
+        isSaved: false,
+        url: p.pdf_url || (p.doi ? `https://doi.org/${p.doi}` : undefined),
+        doi: p.doi,
+        primaryTopic: p.primary_topic || (Array.isArray(p.tags) && p.tags[0]) || 'Multidisciplinary Research',
+        keywords: p.tags || ['Structural Biology', 'Data Mining', 'Indian Knowledge Systems'],
+        addedDate: p.created_at ? p.created_at.split('T')[0] : '2026-11-20',
+        journalOrConference: 'Chanakya University Research Repository'
+      }));
+      globalState.papers = mapped;
+      notifyListeners();
+    }
+  } catch (e) {
+    console.warn('[Hydration] Backend offline, falling back to local dataset');
+  }
+
+  try {
+    const liveAnnouncements = await api.getAnnouncements();
+    if (liveAnnouncements && liveAnnouncements.length > 0) {
+      globalState.announcements = liveAnnouncements;
+      setStorage(STORAGE_KEYS.ANNOUNCEMENTS, liveAnnouncements);
+      notifyListeners();
+    }
+  } catch (e) {
+    console.warn('[Hydration] Backend announcements fetch skipped, using cached/mock');
+  }
+}
+
+// Trigger initial hydration
+setTimeout(() => hydrateFromBackend(), 100);
 
 export function useAppStore() {
   const [, setTick] = useState(0);
@@ -208,7 +264,15 @@ export function useAppStore() {
     notifyListeners();
   };
 
-  const addPost = (postData: { title: string; content: string; tags: string[]; attachedPaperId?: string; externalLink?: string }) => {
+  const addPost = (postData: { 
+    title: string; 
+    content: string; 
+    tags: string[]; 
+    images?: any[];
+    contentType?: any;
+    attachedPaperId?: string; 
+    externalLink?: string;
+  }) => {
     if (!globalState.currentUser) return;
     const attachedPaper = postData.attachedPaperId ? globalState.papers.find(p => p.id === postData.attachedPaperId) : undefined;
     const newPost: CommunityPost = {
@@ -223,6 +287,8 @@ export function useAppStore() {
       title: postData.title,
       content: postData.content,
       tags: postData.tags,
+      images: postData.images || [],
+      contentType: postData.contentType,
       attachedPaperId: postData.attachedPaperId,
       attachedPaper,
       externalLink: postData.externalLink,
@@ -238,6 +304,20 @@ export function useAppStore() {
 
   const deletePost = (postId: string) => {
     globalState.posts = globalState.posts.filter((p) => p.id !== postId);
+    setStorage(STORAGE_KEYS.POSTS, globalState.posts);
+    notifyListeners();
+  };
+
+  const updatePost = (postId: string, updates: Partial<CommunityPost>) => {
+    globalState.posts = globalState.posts.map((p) => {
+      if (p.id === postId) {
+        const attachedPaper = updates.attachedPaperId !== undefined
+          ? (updates.attachedPaperId ? globalState.papers.find(paper => paper.id === updates.attachedPaperId) : undefined)
+          : p.attachedPaper;
+        return { ...p, ...updates, attachedPaper };
+      }
+      return p;
+    });
     setStorage(STORAGE_KEYS.POSTS, globalState.posts);
     notifyListeners();
   };
@@ -412,7 +492,7 @@ export function useAppStore() {
       timestamp: 'Just now'
     };
 
-    // Auto-synthesize smart research response with real citations from our corpus
+    // Synthesize instant smart response with real citations
     const matchedPaper = globalState.papers.find(p => 
       content.toLowerCase().includes('drug') || 
       content.toLowerCase().includes('bio') || 
@@ -421,8 +501,9 @@ export function useAppStore() {
       content.toLowerCase().includes('quantum')
     ) || globalState.papers[0];
 
-    const aiMsg = {
-      id: `msg-ai-${Date.now()}`,
+    const aiMsgId = `msg-ai-${Date.now()}`;
+    const initialAiMsg = {
+      id: aiMsgId,
       sender: 'assistant' as const,
       content: `Based on Chanakya University's indexed research repository and affiliated scholarly archives, here is an analytical breakdown of your query:\n\n### Key Research Insights:\n- **Methodological Innovation**: The primary investigated methodology leverages **${matchedPaper.title}** [1], demonstrating robust empirical metrics.\n- **Departmental Synergy**: Contributions from **${matchedPaper.school}** (${matchedPaper.department}) emphasize interdisciplinary data validation.\n- **Open Science Availability**: Preprints and benchmark models are accessible via **${matchedPaper.source}** and institutional open repository vaults.\n\n*Would you like me to formulate a comparative table with complementary papers or extract methodology notes for your literature review?*`,
       timestamp: 'Just now',
@@ -431,7 +512,7 @@ export function useAppStore() {
           id: `cit-${matchedPaper.id}`,
           number: 1,
           title: matchedPaper.title,
-          authors: matchedPaper.authors.join(', '),
+          authors: Array.isArray(matchedPaper.authors) ? matchedPaper.authors.join(', ') : 'Faculty Researcher',
           year: matchedPaper.publicationYear,
           source: `${matchedPaper.source} / ${matchedPaper.journalOrConference}`,
           retrievedPassage: matchedPaper.abstract.substring(0, 240) + '...',
@@ -444,7 +525,7 @@ export function useAppStore() {
       ...activeConv,
       title: activeConv.title === 'New Scholarly Inquiry' ? content.slice(0, 32) + '...' : activeConv.title,
       updatedAt: 'Just now',
-      messages: [...activeConv.messages, userMsg, aiMsg]
+      messages: [...activeConv.messages, userMsg, initialAiMsg]
     };
 
     globalState.conversations = globalState.conversations.map(c => 
@@ -452,6 +533,43 @@ export function useAppStore() {
     );
     setStorage(STORAGE_KEYS.CONVERSATIONS, globalState.conversations);
     notifyListeners();
+
+    // Asynchronously call FastAPI Grounded RAG backend to enrich answer with neural passages
+    api.askAssistant(content, activeConv.id).then(res => {
+      if (!res || !res.answer) return;
+      const citations = res.citations.map((c, idx) => ({
+        id: `cit-${c.paper_id}`,
+        number: idx + 1,
+        title: c.title,
+        authors: Array.isArray(c.authors) ? c.authors.join(', ') : 'Researcher',
+        year: c.year,
+        source: c.source,
+        retrievedPassage: res.retrieved_passages?.find(p => p.paper_id === c.paper_id)?.text || 'Indexed in Chanakya Scholarly Library.',
+        url: `https://doi.org/${c.doi}`
+      }));
+
+      const enrichedAiMsg = {
+        id: aiMsgId,
+        sender: 'assistant' as const,
+        content: res.answer,
+        timestamp: 'Just now',
+        citations
+      };
+
+      globalState.conversations = globalState.conversations.map(c => {
+        if (c.id === updatedConv.id) {
+          return {
+            ...c,
+            messages: c.messages.map(m => m.id === aiMsgId ? enrichedAiMsg : m)
+          };
+        }
+        return c;
+      });
+      setStorage(STORAGE_KEYS.CONVERSATIONS, globalState.conversations);
+      notifyListeners();
+    }).catch(() => {
+      // Backend offline, initial intelligent synthesis remains active
+    });
   };
 
   const clearActiveConversation = () => {
@@ -505,6 +623,139 @@ export function useAppStore() {
     notifyListeners();
   };
 
+  const deleteMember = async (memberId: string) => {
+    try {
+      await api.deleteUser(memberId);
+    } catch (e) {
+      console.warn('[Admin] Backend delete call failed, falling back to local state:', e);
+    }
+    globalState.members = globalState.members.filter(m => m.id !== memberId);
+    globalState.posts = globalState.posts.filter(p => p.authorId !== memberId);
+    setStorage(STORAGE_KEYS.MEMBERS, globalState.members);
+    setStorage(STORAGE_KEYS.POSTS, globalState.posts);
+    notifyListeners();
+  };
+
+  const updateMemberRole = async (memberId: string, role: UserRole) => {
+    try {
+      await api.updateUserRole(memberId, role);
+    } catch (e) {
+      console.warn('[Admin] Backend role update call failed:', e);
+    }
+    globalState.members = globalState.members.map(m => m.id === memberId ? { ...m, role } : m);
+    if (globalState.currentUser?.id === memberId) {
+      globalState.currentUser = { ...globalState.currentUser, role };
+      setStorage(STORAGE_KEYS.CURRENT_USER, globalState.currentUser);
+    }
+    setStorage(STORAGE_KEYS.MEMBERS, globalState.members);
+    notifyListeners();
+  };
+
+  const updateMemberStatus = async (memberId: string, status: 'active' | 'suspended' | 'pending') => {
+    try {
+      await api.updateUserStatus(memberId, status);
+    } catch (e) {
+      console.warn('[Admin] Backend status update call failed:', e);
+    }
+    globalState.members = globalState.members.map(m => m.id === memberId ? { ...m, status } : m);
+    setStorage(STORAGE_KEYS.MEMBERS, globalState.members);
+    notifyListeners();
+  };
+
+  const updateMemberVerification = async (memberId: string, isVerified: boolean) => {
+    try {
+      await api.updateUserVerification(memberId, isVerified);
+    } catch (e) {
+      console.warn('[Admin] Backend verification update call failed:', e);
+    }
+    globalState.members = globalState.members.map(m => m.id === memberId ? { ...m, isVerified } : m);
+    setStorage(STORAGE_KEYS.MEMBERS, globalState.members);
+    notifyListeners();
+  };
+
+  const fetchAnnouncements = async (category?: string, featuredOnly?: boolean) => {
+    try {
+      const data = await api.getAnnouncements(category, featuredOnly);
+      if (data && data.length > 0) {
+        globalState.announcements = data;
+        setStorage(STORAGE_KEYS.ANNOUNCEMENTS, data);
+        notifyListeners();
+      }
+    } catch (e) {
+      console.warn('[Announcements] Live fetch failed, using stored:', e);
+    }
+  };
+
+  const addAnnouncement = async (annData: Partial<UniversityAnnouncement>) => {
+    let created: UniversityAnnouncement;
+    try {
+      created = await api.createAnnouncement(annData);
+    } catch (e) {
+      console.warn('[Admin] Backend announcement creation failed, using local fallback:', e);
+      created = {
+        id: `ann-${Date.now()}`,
+        university_id: 'univ-chanakya-01',
+        title: annData.title || 'Untitled University Announcement',
+        category: annData.category || 'Campus Milestone',
+        content: annData.content || '',
+        excerpt: annData.excerpt || annData.content?.slice(0, 160) || '',
+        published_date: annData.published_date || new Date().toISOString().split('T')[0],
+        source_url: annData.source_url || 'https://chanakyauniversity.edu.in',
+        cover_image: annData.cover_image || '/chanakya-college.png',
+        images: annData.images || [],
+        author_name: globalState.currentUser?.name || 'Office of University Communications',
+        author_role: 'Institutional Administrator',
+        is_featured: !!annData.is_featured,
+        is_active: true,
+        verification_status: 'VERIFIED_OFFICIAL'
+      };
+    }
+    globalState.announcements = [created, ...globalState.announcements];
+    setStorage(STORAGE_KEYS.ANNOUNCEMENTS, globalState.announcements);
+    notifyListeners();
+    return created;
+  };
+
+  const updateAnnouncement = async (id: string, updates: Partial<UniversityAnnouncement>) => {
+    try {
+      await api.updateAnnouncement(id, updates);
+    } catch (e) {
+      console.warn('[Admin] Backend announcement update failed:', e);
+    }
+    globalState.announcements = globalState.announcements.map(a => 
+      a.id === id ? { ...a, ...updates } : a
+    );
+    setStorage(STORAGE_KEYS.ANNOUNCEMENTS, globalState.announcements);
+    notifyListeners();
+  };
+
+  const deleteAnnouncement = async (id: string) => {
+    try {
+      await api.deleteAnnouncement(id);
+    } catch (e) {
+      console.warn('[Admin] Backend announcement delete failed:', e);
+    }
+    globalState.announcements = globalState.announcements.filter(a => a.id !== id);
+    setStorage(STORAGE_KEYS.ANNOUNCEMENTS, globalState.announcements);
+    notifyListeners();
+  };
+
+  const syncOfficialNews = async () => {
+    try {
+      const res = await api.syncOfficialNews();
+      const freshAnnouncements = await api.getAnnouncements();
+      if (freshAnnouncements && freshAnnouncements.length > 0) {
+        globalState.announcements = freshAnnouncements;
+        setStorage(STORAGE_KEYS.ANNOUNCEMENTS, freshAnnouncements);
+        notifyListeners();
+      }
+      return res;
+    } catch (e) {
+      console.warn('[Sync] Official news sync failed:', e);
+      throw e;
+    }
+  };
+
   return {
     ...globalState,
     setCurrentUser,
@@ -516,6 +767,7 @@ export function useAppStore() {
     toggleUpvotePost,
     toggleSavePost,
     addPost,
+    updatePost,
     deletePost,
     reportPost,
     addComment,
@@ -532,5 +784,14 @@ export function useAppStore() {
     markAllNotificationsRead,
     updateFlaggedStatus,
     updateCurrentUserProfile,
+    deleteMember,
+    updateMemberRole,
+    updateMemberStatus,
+    updateMemberVerification,
+    fetchAnnouncements,
+    addAnnouncement,
+    updateAnnouncement,
+    deleteAnnouncement,
+    syncOfficialNews,
   };
 }

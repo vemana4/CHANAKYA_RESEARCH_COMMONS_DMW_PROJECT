@@ -28,6 +28,10 @@ ENV/
 backend/data/*.duckdb
 backend/data/*.duckdb.wal
 backend/data/lakehouse/
+backend/data/storage_r2_fallback/
+backend/.env
+.env
+.env.production
 .pytest_cache/
 .vscode/*
 !.vscode/extensions.json

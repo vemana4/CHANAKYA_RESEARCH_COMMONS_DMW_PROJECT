@@ -11,7 +11,10 @@ import {
   Bookmark, 
   Users, 
   Search,
-  FileText
+  FileText,
+  Image as ImageIcon,
+  GraduationCap,
+  FlaskConical
 } from 'lucide-react';
 
 export const CommunityPage: React.FC = () => {
@@ -40,11 +43,11 @@ export const CommunityPage: React.FC = () => {
       const matchesTag = selectedTag === 'all' || post.tags.includes(selectedTag);
 
       if (activeTab === 'following') {
-        // Mock following filter
-        return matchesSearch && matchesTag && post.authorRole === 'faculty';
+        // Filter posts from followed faculty or scholars
+        return matchesSearch && matchesTag && (post.authorRole === 'faculty' || post.authorRole === 'researcher');
       }
       if (activeTab === 'popular') {
-        return matchesSearch && matchesTag && post.upvotes > 25;
+        return matchesSearch && matchesTag && post.upvotes >= 0;
       }
       if (activeTab === 'saved') {
         return matchesSearch && matchesTag && post.isSaved;
@@ -84,6 +87,58 @@ export const CommunityPage: React.FC = () => {
           >
             <PlusCircle className="w-4 h-4" />
             <span>Create Discussion (POST-01)</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Quick Post Creation Card */}
+      <div className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-4 shadow-card">
+        <div className="flex items-center gap-3">
+          <img
+            src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250'}
+            alt="Avatar"
+            className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+          />
+          <Link
+            to="/community/create"
+            className="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-xs text-chanakya-slate hover:border-chanakya-blue/60 transition-colors flex items-center justify-between"
+          >
+            <span>Share research findings, lab updates, or call for student collaborators...</span>
+            <span className="hidden sm:inline-block text-[11px] font-semibold text-chanakya-blue dark:text-chanakya-gold">
+              Post +
+            </span>
+          </Link>
+        </div>
+
+        {/* Quick action buttons */}
+        <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+          <Link
+            to="/community/create"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors font-medium"
+          >
+            <ImageIcon className="w-4 h-4 text-emerald-600" />
+            <span>Add Photos</span>
+          </Link>
+          <Link
+            to="/community/create"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors font-medium"
+          >
+            <FileText className="w-4 h-4 text-blue-600" />
+            <span>Attach Paper</span>
+          </Link>
+          <Link
+            to="/community/create"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors font-medium"
+          >
+            <GraduationCap className="w-4 h-4 text-amber-600" />
+            <span>Collaboration Call</span>
+          </Link>
+          <Link
+            to="/community/create"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors font-medium"
+          >
+            <FlaskConical className="w-4 h-4 text-purple-600" />
+            <span>Project Update</span>
           </Link>
         </div>
       </div>
@@ -190,19 +245,24 @@ export const CommunityPage: React.FC = () => {
             <PostCard key={post.id} post={post} />
           ))
         ) : (
-          <div className="p-12 text-center rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border space-y-3">
-            <MessagesSquare className="w-10 h-10 text-chanakya-slate mx-auto opacity-60" />
-            <h3 className="font-serif font-bold text-lg text-chanakya-navy dark:text-white">
-              No Discussions Found
-            </h3>
-            <p className="text-xs text-chanakya-slate max-w-sm mx-auto">
-              Be the first to publish a research question or share an interesting paper with your university cohort!
-            </p>
+          <div className="p-12 text-center rounded-3xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-slate-800 space-y-4 shadow-sm">
+            <div className="w-14 h-14 rounded-2xl bg-chanakya-soft-grey dark:bg-slate-800 flex items-center justify-center mx-auto text-chanakya-gold shadow-xs">
+              <MessagesSquare className="w-7 h-7" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-serif font-bold text-lg text-chanakya-navy dark:text-white">
+                No Research Discussions Found
+              </h3>
+              <p className="text-xs text-chanakya-slate max-w-md mx-auto leading-relaxed">
+                Connect with faculty mentors, publish research announcements, post student collaboration opportunities, or share preprints across the university cohort.
+              </p>
+            </div>
             <Link
               to="/community/create"
-              className="inline-block px-4 py-2 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light dark:bg-chanakya-gold dark:text-chanakya-navy shadow-md transition-all"
             >
-              Create New Discussion
+              <PlusCircle className="w-4 h-4" />
+              <span>Start an Academic Discussion</span>
             </Link>
           </div>
         )}

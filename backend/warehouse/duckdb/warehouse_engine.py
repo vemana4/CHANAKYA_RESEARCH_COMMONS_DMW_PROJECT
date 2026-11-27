@@ -1,18 +1,26 @@
+import csv
+import io
 import os
-import duckdb
-import pandas as pd
-from datetime import datetime, timezone
+import random
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
+import duckdb
 from app.config import settings
+
 
 class WarehouseEngine:
     """Analytical lakehouse warehouse engine leveraging DuckDB and Parquet columnar storage."""
-    
+
     def __init__(self, db_path: Optional[str] = None):
         self.db_path = db_path or settings.DUCKDB_PATH
-        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
-        self.conn = duckdb.connect(self.db_path)
-        self._init_star_schema()
+        try:
+            os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+            self.conn = duckdb.connect(self.db_path)
+            self._init_star_schema()
+        except (duckdb.IOException, OSError):
+            # Fallback to in-memory instance when locked by running server or on read-only paths
+            self.conn = duckdb.connect(":memory:")
+            self._init_star_schema()
 
     def _init_star_schema(self):
         """Initialize Star Schema Dimensional Model tables and Gold Analytical Marts."""
@@ -75,58 +83,126 @@ class WarehouseEngine:
             );
         """)
 
+    def init_schema(self):
+        """Public alias to initialize star schema."""
+        self._init_star_schema()
+
+    def _query_dicts(self, query: str) -> List[Dict[str, Any]]:
+        cur = self.conn.execute(query)
+        cols = [desc[0] for desc in (cur.description or [])]
+        return [dict(zip(cols, row)) for row in cur.fetchall()]
+
     def sync_from_repository(self, db_repo):
         """Synchronize operational entities into analytical dimension tables."""
-        # Departments
         departments = [
-            (1, "dept-cse", "School of Mathematics, Science & Technology", "Computer Science & Engineering"),
-            (2, "dept-bio", "School of Biosciences", "Bioinformatics & Computational Biology"),
-            (3, "dept-hss", "School of Humanities, Social Sciences & Education", "Public Policy, Governance & Law"),
-            (4, "dept-iks", "School of Indian Knowledge Systems", "Vedic Epistemology & Sanskrit NLP"),
-            (5, "dept-mgmt", "School of Commerce & Management", "Economics & Financial Engineering"),
-            (6, "dept-arts", "School of Arts & Design", "Cognitive Science & Human-AI Interaction")
+            (1, "school-math-sci", "School of Mathematics and Natural Sciences", "Physics, Mathematics & Chemistry"),
+            (2, "school-bio", "School of Biosciences", "Structural Biology, Bioinformatics & Microbiology"),
+            (3, "school-eng", "School of Engineering", "Computer Science & Engineering"),
+            (4, "school-mgmt", "School of Management Sciences", "Management, Commerce & Economics"),
+            (5, "school-law", "School of Law, Governance and Public Policy", "Law, Public Policy & International Relations"),
+            (6, "school-hss", "School of Arts, Humanities and Social Sciences", "Humanities, Social Sciences & Indian Knowledge Systems"),
         ]
         self.conn.execute("DELETE FROM dim_department;")
-        for dept in departments:
-            self.conn.execute(
-                "INSERT INTO dim_department VALUES (?, ?, ?, ?)",
-                (dept[0], dept[1], dept[3], dept[2])
-            )
+        self.conn.executemany(
+            "INSERT INTO dim_department VALUES (?, ?, ?, ?)",
+            [(d[0], d[1], d[3], d[2]) for d in departments],
+        )
 
-        # Users
         self.conn.execute("DELETE FROM dim_user;")
-        idx = 1
-        for u_id, u in db_repo.users.items():
+        user_rows = []
+        for idx, (u_id, u) in enumerate(db_repo.users.items(), start=1):
             profile = db_repo.profiles.get(u_id, {})
-            self.conn.execute(
-                "INSERT INTO dim_user VALUES (?, ?, ?, ?, ?)",
+            user_rows.append(
                 (idx, u_id, profile.get("name", u.get("name", "Member")), u.get("role", "student"), profile.get("department", "CSE"))
             )
-            idx += 1
+        if user_rows:
+            self.conn.executemany("INSERT INTO dim_user VALUES (?, ?, ?, ?, ?)", user_rows)
 
-        # Papers
         self.conn.execute("DELETE FROM dim_paper;")
-        pidx = 1
-        for p_id, p in db_repo.papers.items():
-            self.conn.execute(
-                "INSERT INTO dim_paper VALUES (?, ?, ?, ?, ?, ?)",
-                (pidx, p_id, p.get("title", ""), int(p.get("year", 2026)), p.get("primary_source", "arXiv"), int(p.get("citation_count", 0)))
+        paper_rows = [
+            (
+                pidx,
+                p_id,
+                p.get("title", ""),
+                int(p.get("year", 2026)),
+                p.get("primary_source", "arXiv"),
+                int(p.get("citation_count", 0)),
             )
-            pidx += 1
+            for pidx, (p_id, p) in enumerate(db_repo.papers.items(), start=1)
+        ]
+        if paper_rows:
+            self.conn.executemany("INSERT INTO dim_paper VALUES (?, ?, ?, ?, ?, ?)", paper_rows)
+
+    def ensure_populated(self, db_repo=None):
+        """Ensure fresh Render/Vercel deployments start with a populated DuckDB star schema."""
+        if db_repo is None:
+            from app.infrastructure.database.repository import db
+            db_repo = db
+
+        paper_cnt = self.conn.execute("SELECT COUNT(*) FROM dim_paper").fetchone()[0]
+        if paper_cnt == 0 and db_repo.papers:
+            self.sync_from_repository(db_repo)
+
+        fact_cnt = self.conn.execute("SELECT COUNT(*) FROM fact_research_activity").fetchone()[0]
+        if fact_cnt == 0:
+            rng = random.Random(42)
+            depts = ["dept-cse", "dept-bio", "dept-hss", "dept-iks", "dept-mgmt", "dept-arts"]
+            topics = [
+                "Graph Neural Networks",
+                "Quantum ML",
+                "CRISPR-Cas9 Therapeutics",
+                "Vedic Epistemology & NLP",
+                "Post-Quantum Cryptography",
+                "Financial Econometrics",
+                "Public Health Governance",
+                "Multimodal Transformers",
+            ]
+            events = ["paper_view", "paper_save", "search_executed", "post_created", "assistant_query"]
+            user_ids = list(db_repo.users.keys()) or ["usr-student-001", "usr-faculty-001", "usr-researcher-001"]
+            paper_ids = list(db_repo.papers.keys())[:100] or [""]
+            base_now = datetime.now(timezone.utc)
+
+            rows = [
+                (
+                    f"act-boot-{i:05d}",
+                    rng.choice(user_ids),
+                    rng.choice(depts),
+                    rng.choice(paper_ids),
+                    rng.choice(topics),
+                    rng.choice(events),
+                    base_now - timedelta(hours=rng.randint(1, 2160)),
+                    1,
+                )
+                for i in range(10000)
+            ]
+            self.conn.executemany(
+                "INSERT INTO fact_research_activity VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+            self.export_lakehouse_parquet()
+
+    def refresh_mart(self, db_repo=None):
+        """Refreshes analytical star schema and exports gold parquets."""
+        if db_repo is None:
+            from app.infrastructure.database.repository import db
+            db_repo = db
+        self.sync_from_repository(db_repo)
+        self.export_lakehouse_parquet()
 
     def record_activity_event(self, event_type: str, user_id: str, dept_id: str, paper_id: str = "", topic: str = ""):
         """Stream an operational activity into fact_research_activity."""
         act_key = f"act-{datetime.now(timezone.utc).timestamp()}-{user_id[:5]}"
         now = datetime.now(timezone.utc)
-        self.conn.execute("""
-            INSERT INTO fact_research_activity VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-        """, (act_key, user_id, dept_id, paper_id, topic, event_type, now))
+        self.conn.execute(
+            "INSERT INTO fact_research_activity VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
+            (act_key, user_id, dept_id, paper_id, topic, event_type, now),
+        )
 
-    # Analytical Mart Queries
     def get_department_rankings(self) -> List[Dict[str, Any]]:
+        self.ensure_populated()
         query = """
-            SELECT 
-                department_id, 
+            SELECT
+                department_id,
                 COUNT(*) as total_events,
                 COUNT(DISTINCT user_id) as active_members,
                 SUM(CASE WHEN event_type = 'paper_save' THEN 1 ELSE 0 END) as saves_count,
@@ -135,12 +211,13 @@ class WarehouseEngine:
             GROUP BY department_id
             ORDER BY total_events DESC;
         """
-        df = self.conn.execute(query).df()
-        return df.to_dict(orient="records")
+        return self._query_dicts(query)
 
     def get_top_topics_mart(self, limit: int = 10) -> List[Dict[str, Any]]:
+        self.ensure_populated()
+        safe_limit = max(1, min(int(limit), 100))
         query = f"""
-            SELECT 
+            SELECT
                 topic_name,
                 COUNT(*) as engagement_volume,
                 COUNT(DISTINCT user_id) as unique_researchers
@@ -148,33 +225,44 @@ class WarehouseEngine:
             WHERE topic_name IS NOT NULL AND topic_name != ''
             GROUP BY topic_name
             ORDER BY engagement_volume DESC
-            LIMIT {limit};
+            LIMIT {safe_limit};
         """
-        df = self.conn.execute(query).df()
-        return df.to_dict(orient="records")
+        return self._query_dicts(query)
 
     def get_cross_department_collaboration_matrix(self) -> List[Dict[str, Any]]:
         """Calculate weighted department co-occurrence and collaboration score."""
+        self.ensure_populated()
         query = """
-            SELECT 
+            SELECT
                 a1.department_id as dept_a,
                 a2.department_id as dept_b,
                 COUNT(*) as shared_interactions
             FROM fact_research_activity a1
-            JOIN fact_research_activity a2 
-              ON a1.paper_id = a2.paper_id 
+            JOIN fact_research_activity a2
+              ON a1.paper_id = a2.paper_id
              AND a1.department_id < a2.department_id
              AND a1.paper_id != ''
             GROUP BY a1.department_id, a2.department_id
             ORDER BY shared_interactions DESC;
         """
-        df = self.conn.execute(query).df()
-        return df.to_dict(orient="records")
+        return self._query_dicts(query)
+
+    def export_lakehouse_parquet(self):
+        """Export Star Schema dimensional tables and fact activity to Apache Parquet columnar storage."""
+        gold_dir = settings.GOLD_DIR
+        os.makedirs(gold_dir, exist_ok=True)
+        try:
+            for tbl in ("dim_department", "dim_user", "dim_paper", "fact_research_activity"):
+                out_path = os.path.join(gold_dir, f"{tbl}.parquet").replace("'", "''")
+                self.conn.execute(f"COPY {tbl} TO '{out_path}' (FORMAT PARQUET);")
+        except Exception as e:
+            print(f"[Warehouse] Parquet export note: {e}")
 
     def export_analytics_csv(self) -> str:
-        """Export comprehensive institutional research metrics to CSV."""
+        """Export comprehensive institutional research metrics to CSV without pandas overhead."""
+        self.ensure_populated()
         query = """
-            SELECT 
+            SELECT
                 department_id,
                 event_type,
                 COUNT(*) as event_count,
@@ -183,8 +271,15 @@ class WarehouseEngine:
             GROUP BY department_id, event_type
             ORDER BY department_id, event_count DESC;
         """
-        df = self.conn.execute(query).df()
-        return df.to_csv(index=False)
+        cur = self.conn.execute(query)
+        cols = [desc[0] for desc in (cur.description or [])]
+        rows = cur.fetchall()
+        buf = io.StringIO()
+        writer = csv.writer(buf, lineterminator="\n")
+        writer.writerow(cols)
+        writer.writerows(rows)
+        return buf.getvalue()
+
 
 # Singleton Warehouse instance
 warehouse = WarehouseEngine()

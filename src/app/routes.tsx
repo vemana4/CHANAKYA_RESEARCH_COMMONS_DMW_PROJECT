@@ -8,6 +8,7 @@ import { MainLayout } from '../layouts/MainLayout';
 
 // Public & Auth Pages
 import { LandingPage } from '../pages/public/LandingPage';
+import { NewsArticlePage } from '../pages/news/NewsArticlePage';
 import { 
   AboutPage, 
   ResearchAreasPage, 
@@ -48,7 +49,7 @@ import { ResearchAssistantPage } from '../pages/assistant/ResearchAssistantPage'
 import { NotificationsPage } from '../pages/notifications/NotificationsPage';
 
 // Admin Pages
-import { AdminMembersPage, AdminMonitoringPage, AdminReportsPage } from '../pages/admin/AdminManagementPages';
+import { AdminMembersPage, AdminMonitoringPage, AdminReportsPage, AdminNewsPage } from '../pages/admin/AdminManagementPages';
 
 // Settings & System
 import { SettingsPage } from '../pages/settings/SettingsPages';
@@ -60,6 +61,7 @@ export const AppRoutes: React.FC = () => {
       {/* 1. Public Pages (Accessible by everyone) */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/news/:id" element={<NewsArticlePage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/research-areas" element={<ResearchAreasPage />} />
         <Route path="/members" element={<MemberDirectoryPage />} />
@@ -161,6 +163,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/admin/spam" element={<AdminMonitoringPage />} />
         <Route path="/admin/trends" element={<TrendsPage />} />
         <Route path="/admin/reports" element={<AdminReportsPage />} />
+        <Route path="/admin/news" element={<AdminNewsPage />} />
 
         {/* Settings & System */}
         <Route path="/settings/account" element={<SettingsPage />} />

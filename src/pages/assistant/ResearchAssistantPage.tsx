@@ -41,17 +41,18 @@ export const ResearchAssistantPage: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeConv?.messages, isTyping]);
 
-  const handleSend = (textToSend?: string) => {
+  const handleSend = async (textToSend?: string) => {
     const text = textToSend || inputMessage;
     if (!text.trim()) return;
 
     setInputMessage('');
     setIsTyping(true);
 
-    setTimeout(() => {
-      sendAssistantMessage(text.trim());
+    try {
+      await sendAssistantMessage(text.trim());
+    } finally {
       setIsTyping(false);
-    }, 600);
+    }
   };
 
   const handleCopy = (content: string, msgId: string) => {

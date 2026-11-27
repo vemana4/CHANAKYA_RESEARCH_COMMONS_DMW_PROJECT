@@ -21,21 +21,21 @@ export const ResearcherDashboard: React.FC = () => {
   const { currentUser, papers, collections, trends } = useAppStore();
 
   const user = currentUser || {
-    id: 'user-researcher-1',
-    name: 'Dr. Vikramaditya Roy',
+    id: 'usr-researcher-001',
+    name: 'Dr. Krishna Kurthkoti',
     role: 'researcher' as const,
-    school: 'School of Mathematics and Natural Sciences' as const,
-    department: 'Quantum Information & Applied Mathematics',
-    designationOrProgram: 'Senior Postdoctoral Research Fellow',
-    publicationCount: 16,
-    citationCount: 480,
-    hIndex: 11,
-    followersCount: 192,
-    followingCount: 88,
-    researchInterests: ['Quantum Algorithms', 'Topological Data Analysis', 'Optimization', 'NISQ'],
+    school: 'School of Biosciences' as const,
+    department: 'Microbiology & Host-Pathogen Biology',
+    designationOrProgram: 'Associate Professor & Senior Research Fellow',
+    publicationCount: 24,
+    citationCount: 680,
+    hIndex: 14,
+    followersCount: 0,
+    followingCount: 0,
+    researchInterests: ['Mycobacterial Physiology', 'Host-Pathogen Interactions', 'Metal Homeostasis', 'Antimicrobial Resistance'],
   };
 
-  const quantumPapers = papers.filter(p => p.keywords.some(k => k.toLowerCase().includes('quantum') || k.toLowerCase().includes('topological')));
+  const quantumPapers = papers.filter(p => p.keywords.some(k => k.toLowerCase().includes('microbiology') || k.toLowerCase().includes('quantum') || k.toLowerCase().includes('structural')));
   const savedPapers = papers.filter(p => p.isSaved);
 
   return (

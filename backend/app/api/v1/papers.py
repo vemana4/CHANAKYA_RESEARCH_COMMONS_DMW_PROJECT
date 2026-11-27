@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from typing import Optional, List
 from pydantic import BaseModel
 from datetime import datetime, timezone
 from app.infrastructure.database.repository import db
+from app.infrastructure.storage.r2_storage import r2_storage
 from app.core.permissions import get_current_user, CurrentUser
 
 router = APIRouter(prefix="/papers", tags=["Scholarly Research Library"])
@@ -70,12 +71,17 @@ def import_external_paper(req: ImportPaperRequest, user: CurrentUser = Depends(g
     
     # Auto-save to user library
     save_key = f"{user.id}_{new_pid}"
-    db.saves[save_key] = {
+    save_entry = {
         "user_id": user.id,
         "paper_id": new_pid,
         "saved_at": datetime.now(timezone.utc).isoformat()
     }
+    db.saves[save_key] = save_entry
     db.save()
+
+    # Sync live to Supabase
+    db.mutate_supabase("papers", new_paper)
+    db.mutate_supabase("paper_saves", save_entry)
 
     db.publish_outbox("paper.imported", user.id, {"paper_id": new_pid, "identifier": clean_id})
     return {"message": "Paper imported and cataloged successfully", "paper": new_paper, "imported": True}
@@ -86,12 +92,16 @@ def save_paper(paper_id: str, user: CurrentUser = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Paper not found")
 
     save_key = f"{user.id}_{paper_id}"
-    db.saves[save_key] = {
+    save_entry = {
         "user_id": user.id,
         "paper_id": paper_id,
         "saved_at": datetime.now(timezone.utc).isoformat()
     }
+    db.saves[save_key] = save_entry
     db.save()
+
+    # Sync live to Supabase
+    db.mutate_supabase("paper_saves", save_entry)
 
     db.publish_outbox("paper.saved", user.id, {"paper_id": paper_id})
     return {"message": "Paper saved to personal library", "saved": True}
@@ -103,3 +113,41 @@ def unsave_paper(paper_id: str, user: CurrentUser = Depends(get_current_user)):
         del db.saves[save_key]
         db.save()
     return {"message": "Paper removed from library", "saved": False}
+
+
+@router.post("/{paper_id}/upload-pdf")
+async def upload_paper_pdf(
+    paper_id: str,
+    file: UploadFile = File(...),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Attach and upload a scholarly PDF manuscript to Cloudflare R2 (or local fallback)."""
+    paper = db.papers.get(paper_id)
+    if not paper:
+        raise HTTPException(status_code=404, detail="Scholarly paper not found")
+
+    if file.content_type and "pdf" not in file.content_type.lower():
+        raise HTTPException(status_code=400, detail="Only PDF files are accepted for scholarly manuscripts.")
+
+    content = await file.read()
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="PDF file exceeds maximum 10MB limit.")
+
+    safe_name = (file.filename or f"{paper_id}.pdf").replace(" ", "_").replace("/", "_")
+    object_key = f"papers/{paper_id}/{safe_name}"
+    pdf_url = r2_storage.upload_file(content, object_key, content_type="application/pdf")
+
+    paper["pdf_url"] = pdf_url
+    paper["object_key"] = object_key
+    db.papers[paper_id] = paper
+    db.save()
+    db.mutate_supabase("papers", paper)
+    db.publish_outbox("paper.pdf_uploaded", user.id, {"paper_id": paper_id, "pdf_url": pdf_url})
+
+    return {
+        "status": "success",
+        "paper_id": paper_id,
+        "pdf_url": pdf_url,
+        "object_key": object_key,
+        "storage_provider": "cloudflare_r2" if r2_storage.is_configured else "local_fallback",
+    }

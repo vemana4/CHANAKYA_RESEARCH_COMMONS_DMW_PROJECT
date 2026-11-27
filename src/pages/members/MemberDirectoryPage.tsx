@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { RoleBadge } from '../../components/common/RoleBadge';
-import { UNIVERSITY_SCHOOLS } from '../../mock-data';
+import { UNIVERSITY_SCHOOLS, OFFICIAL_FACULTY_DIRECTORY } from '../../mock-data';
 import { 
   Users, 
   Search, 
@@ -14,12 +14,15 @@ import {
   Sparkles,
   GraduationCap,
   Award,
-  Microscope
+  Microscope,
+  ShieldCheck,
+  Building2
 } from 'lucide-react';
 
 export const MemberDirectoryPage: React.FC = () => {
   const { members, toggleFollowMember } = useAppStore();
 
+  const [activeTab, setActiveTab] = useState<'registered' | 'faculty'>('registered');
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [schoolFilter, setSchoolFilter] = useState<string>('all');
@@ -37,6 +40,19 @@ export const MemberDirectoryPage: React.FC = () => {
       return matchesQuery && matchesRole && matchesSchool;
     });
   }, [members, query, roleFilter, schoolFilter]);
+
+  const filteredFaculty = useMemo(() => {
+    return OFFICIAL_FACULTY_DIRECTORY.filter((f) => {
+      const matchesQuery = !query || 
+        f.fullName.toLowerCase().includes(query.toLowerCase()) ||
+        f.departmentName.toLowerCase().includes(query.toLowerCase()) ||
+        f.designation.toLowerCase().includes(query.toLowerCase()) ||
+        f.researchAreas.some(area => area.toLowerCase().includes(query.toLowerCase()));
+
+      const matchesSchool = schoolFilter === 'all' || f.schoolName === schoolFilter;
+      return matchesQuery && matchesSchool;
+    });
+  }, [query, schoolFilter]);
 
   return (
     <div className="space-y-6 animate-fade-in max-w-6xl mx-auto">
@@ -57,6 +73,33 @@ export const MemberDirectoryPage: React.FC = () => {
             Discover professors, doctoral researchers, and undergraduate scholars across all six schools at Chanakya University.
           </p>
         </div>
+      </div>
+
+      {/* Directory Tab Selector */}
+      <div className="flex flex-wrap items-center gap-3 border-b border-chanakya-border dark:border-slate-800 pb-2">
+        <button
+          onClick={() => setActiveTab('registered')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+            activeTab === 'registered'
+              ? 'bg-chanakya-navy text-white shadow-xs'
+              : 'text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>Active Research Cohorts ({members.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('faculty')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+            activeTab === 'faculty'
+              ? 'bg-chanakya-gold text-chanakya-navy shadow-xs'
+              : 'text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white'
+          }`}
+        >
+          <Building2 className="w-4 h-4" />
+          <span>Verified University Faculty Directory ({OFFICIAL_FACULTY_DIRECTORY.length})</span>
+        </button>
       </div>
 
       {/* Filter and Search Bar */}
@@ -111,79 +154,147 @@ export const MemberDirectoryPage: React.FC = () => {
 
       {/* Directory Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {filteredMembers.map((member) => (
-          <div
-            key={member.id}
-            className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-5 space-y-4 shadow-card hover:shadow-card-hover transition-all flex flex-col justify-between"
-          >
-            <div className="space-y-3">
-              <div className="flex items-start gap-3.5">
-                <img
-                  src={member.avatar}
-                  alt={member.name}
-                  className="w-14 h-14 rounded-2xl object-cover border border-chanakya-border dark:border-slate-700 shrink-0 shadow-xs"
-                />
-                <div className="min-w-0">
-                  <Link
-                    to={`/members/${member.id}`}
-                    className="font-serif font-bold text-base text-chanakya-navy dark:text-white hover:text-chanakya-blue dark:hover:text-chanakya-gold leading-tight truncate block"
-                  >
-                    {member.name}
-                  </Link>
-                  <div className="mt-1">
-                    <RoleBadge role={member.role} size="sm" />
+        {activeTab === 'faculty' ? (
+          filteredFaculty.map((f) => (
+            <div
+              key={f.id}
+              className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-5 space-y-4 shadow-card hover:shadow-card-hover transition-all flex flex-col justify-between"
+            >
+              <div className="space-y-3">
+                <div className="flex items-start gap-3.5">
+                  <img
+                    src={f.photoUrl}
+                    alt={f.fullName}
+                    className="w-14 h-14 rounded-2xl object-cover border border-chanakya-border dark:border-slate-700 shrink-0 shadow-xs"
+                  />
+                  <div className="min-w-0">
+                    <h3 className="font-serif font-bold text-base text-chanakya-navy dark:text-white leading-tight truncate">
+                      {f.fullName}
+                    </h3>
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>Verified Faculty</span>
+                      </span>
+                    </div>
+                    <p className="text-xs font-semibold text-chanakya-navy dark:text-chanakya-gold mt-1 line-clamp-1">
+                      {f.designation}
+                    </p>
+                    <p className="text-[11px] text-chanakya-slate line-clamp-1">
+                      {f.departmentName} · {f.schoolName}
+                    </p>
                   </div>
-                  <p className="text-xs text-chanakya-slate mt-1 line-clamp-1">
-                    {member.department}
-                  </p>
+                </div>
+
+                <div className="text-[11px] text-chanakya-slate space-y-1 bg-chanakya-soft-grey/60 dark:bg-slate-800/60 p-2.5 rounded-xl">
+                  <p className="line-clamp-2"><strong>Qualifications:</strong> {f.qualifications}</p>
+                  <p className="line-clamp-1"><strong>Affiliations:</strong> {f.academicAffiliations}</p>
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {f.researchAreas.slice(0, 3).map((area) => (
+                    <span
+                      key={area}
+                      className="text-[10px] px-2 py-0.5 rounded-md bg-chanakya-soft-grey dark:bg-slate-800 text-chanakya-slate dark:text-slate-300"
+                    >
+                      #{area}
+                    </span>
+                  ))}
                 </div>
               </div>
 
-              <p className="text-xs text-chanakya-text/80 dark:text-slate-300 line-clamp-2 leading-relaxed">
-                {member.bio}
-              </p>
+              <div className="pt-3 border-t border-chanakya-border/60 dark:border-slate-800 flex items-center justify-between text-xs">
+                <span className="text-[10px] text-chanakya-slate font-mono">
+                  Official Public Record
+                </span>
 
-              <div className="flex flex-wrap gap-1">
-                {member.researchInterests.slice(0, 3).map((interest) => (
-                  <span
-                    key={interest}
-                    className="text-[10px] px-2 py-0.5 rounded-md bg-chanakya-soft-grey dark:bg-slate-800 text-chanakya-slate dark:text-slate-300"
-                  >
-                    #{interest}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-chanakya-border/60 dark:border-slate-800 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2 text-chanakya-slate text-[11px]">
-                <span><strong>{member.publicationCount}</strong> Pubs</span>
-                <span>·</span>
-                <span><strong>{member.followersCount}</strong> Followers</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => toggleFollowMember(member.id)}
-                  className={`px-3 py-1 rounded-lg font-semibold transition-all text-xs ${
-                    member.isFollowing
-                      ? 'bg-chanakya-soft-grey text-chanakya-navy dark:bg-slate-800 dark:text-white'
-                      : 'bg-chanakya-navy text-white hover:bg-chanakya-navy-light dark:bg-chanakya-gold dark:text-chanakya-navy shadow-xs'
-                  }`}
+                <a
+                  href={f.profileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light text-xs transition-all shadow-xs"
                 >
-                  {member.isFollowing ? 'Following (MEMBER-02)' : '+ Follow (MEMBER-01)'}
-                </button>
-                <Link
-                  to={`/members/${member.id}`}
-                  className="p-1 text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white"
-                  title="View Full Profile (MEMBER-03)"
-                >
+                  <span>University Profile</span>
                   <ExternalLink className="w-3.5 h-3.5" />
-                </Link>
+                </a>
               </div>
             </div>
-          </div>
-        ))}
+          ))
+        ) : (
+          filteredMembers.map((member) => (
+            <div
+              key={member.id}
+              className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-5 space-y-4 shadow-card hover:shadow-card-hover transition-all flex flex-col justify-between"
+            >
+              <div className="space-y-3">
+                <div className="flex items-start gap-3.5">
+                  <img
+                    src={member.avatar}
+                    alt={member.name}
+                    className="w-14 h-14 rounded-2xl object-cover border border-chanakya-border dark:border-slate-700 shrink-0 shadow-xs"
+                  />
+                  <div className="min-w-0">
+                    <Link
+                      to={`/members/${member.id}`}
+                      className="font-serif font-bold text-base text-chanakya-navy dark:text-white hover:text-chanakya-blue dark:hover:text-chanakya-gold leading-tight truncate block"
+                    >
+                      {member.name}
+                    </Link>
+                    <div className="mt-1">
+                      <RoleBadge role={member.role} size="sm" />
+                    </div>
+                    <p className="text-xs text-chanakya-slate mt-1 line-clamp-1">
+                      {member.department}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-chanakya-text/80 dark:text-slate-300 line-clamp-2 leading-relaxed">
+                  {member.bio}
+                </p>
+
+                <div className="flex flex-wrap gap-1">
+                  {member.researchInterests.slice(0, 3).map((interest) => (
+                    <span
+                      key={interest}
+                      className="text-[10px] px-2 py-0.5 rounded-md bg-chanakya-soft-grey dark:bg-slate-800 text-chanakya-slate dark:text-slate-300"
+                    >
+                      #{interest}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-chanakya-border/60 dark:border-slate-800 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2 text-chanakya-slate text-[11px]">
+                  <span><strong>{member.publicationCount}</strong> Pubs</span>
+                  <span>·</span>
+                  <span><strong>{member.followersCount}</strong> Followers</span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => toggleFollowMember(member.id)}
+                    className={`px-3 py-1 rounded-lg font-semibold transition-all text-xs ${
+                      member.isFollowing
+                        ? 'bg-chanakya-soft-grey text-chanakya-navy dark:bg-slate-800 dark:text-white'
+                        : 'bg-chanakya-navy text-white hover:bg-chanakya-navy-light dark:bg-chanakya-gold dark:text-chanakya-navy shadow-xs'
+                    }`}
+                  >
+                    {member.isFollowing ? 'Following (MEMBER-02)' : '+ Follow (MEMBER-01)'}
+                  </button>
+                  <Link
+                    to={`/members/${member.id}`}
+                    className="p-1 text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white"
+                    title="View Full Profile (MEMBER-03)"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
     </div>

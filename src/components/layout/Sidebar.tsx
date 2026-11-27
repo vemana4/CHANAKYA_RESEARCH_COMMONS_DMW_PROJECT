@@ -21,7 +21,8 @@ import {
   Award,
   Microscope,
   ShieldCheck,
-  FolderOpen
+  FolderOpen,
+  Newspaper
 } from 'lucide-react';
 import { UserRole } from '../../types';
 
@@ -63,6 +64,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
 
   const adminNavItems = [
     { label: 'Admin Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
+    { label: 'University News & Happenings', path: '/admin/news', icon: Newspaper, badge: 'Main Page' },
     { label: 'Institutional Analytics', path: '/admin/analytics', icon: BarChart3, badge: 'F9' },
     { label: 'Member Directory & Roles', path: '/admin/members', icon: Users, badge: 'F1' },
     { label: 'Content Monitoring', path: '/admin/content', icon: ShieldAlert, badge: 'F7' },

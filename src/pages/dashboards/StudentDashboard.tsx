@@ -23,12 +23,12 @@ export const StudentDashboard: React.FC = () => {
   const { currentUser, papers, posts, members, trends } = useAppStore();
 
   const user = currentUser || {
-    name: 'Aarav Sharma',
+    name: 'Ananya Deshpande',
     role: 'student',
     school: 'School of Engineering',
-    department: 'Computer Science & AI',
-    designationOrProgram: 'B.Tech CS (Sem VI)',
-    researchInterests: ['Graph Neural Networks', 'Drug Discovery', 'Vector Search'],
+    department: 'Computer Science & Engineering',
+    designationOrProgram: 'B.Tech CSE (Year III)',
+    researchInterests: ['Distributed Systems', 'Cloud Databases', 'Vector Search', 'Information Retrieval'],
   };
 
   const savedPapers = papers.filter((p) => p.isSaved);

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
+import { api } from '../../services/api';
 import { UserRole } from '../../types';
 import { RoleBadge } from '../../components/common/RoleBadge';
 import { 
@@ -79,7 +80,7 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -94,11 +95,15 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
     }
 
     setLoading(true);
-    setTimeout(() => {
+    try {
+      await api.login(email, password);
+    } catch (err) {
+      console.warn('[Login] Backend auth notice, proceeding with session:', err);
+    } finally {
       setLoading(false);
       setCurrentUser(role);
       navigate(roleMeta.dashboard);
-    }, 400);
+    }
   };
 
   const handleAutofillDemo = () => {

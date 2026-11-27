@@ -30,6 +30,8 @@ export interface UserProfile {
   followersCount: number;
   followingCount: number;
   isFollowing?: boolean;
+  status?: 'active' | 'suspended' | 'pending';
+  isVerified?: boolean;
 }
 
 export type PaperSource = 'arXiv' | 'OpenAlex' | 'Semantic Scholar' | 'Curated RSS' | 'University Repository';
@@ -95,6 +97,27 @@ export interface PostComment {
   replies: CommentReply[];
 }
 
+export interface PostImage {
+  id?: string;
+  url: string;
+  thumbnailUrl?: string;
+  filename?: string;
+  caption?: string;
+  altText?: string;
+  width?: number;
+  height?: number;
+  size?: number;
+}
+
+export type PostContentType = 
+  | 'announcement'
+  | 'collaboration'
+  | 'project_update'
+  | 'publication'
+  | 'event'
+  | 'discussion'
+  | 'funding';
+
 export interface CommunityPost {
   id: string;
   authorId: string;
@@ -102,11 +125,16 @@ export interface CommunityPost {
   authorRole: UserRole;
   authorAvatar: string;
   authorDept: string;
+  authorDesignation?: string;
+  isVerified?: boolean;
   school: UniversitySchool;
   createdAt: string;
   title: string;
   content: string;
+  contentType?: PostContentType;
+  collaborationSlots?: number;
   tags: string[];
+  images?: PostImage[];
   attachedPaperId?: string;
   attachedPaper?: ResearchPaper;
   externalLink?: string;
@@ -114,6 +142,7 @@ export interface CommunityPost {
   hasUpvoted?: boolean;
   isSaved?: boolean;
   isReported?: boolean;
+  viewsCount?: number;
   comments: PostComment[];
 }
 
@@ -149,6 +178,24 @@ export interface TopicTrend {
   monthlyData: { month: string; papers: number; discussions: number }[];
   description: string;
   keyResearchers: string[];
+}
+
+export interface FacultyProfile {
+  id: string;
+  fullName: string;
+  schoolId: string;
+  schoolName: UniversitySchool;
+  departmentId: string;
+  departmentName: string;
+  designation: string;
+  qualifications: string;
+  academicAffiliations: string;
+  researchAreas: string[];
+  profileUrl: string;
+  photoUrl: string;
+  sourceUrl: string;
+  lastVerifiedAt: string;
+  verificationStatus: 'VERIFIED_OFFICIAL';
 }
 
 export interface AssistantMessage {
@@ -195,4 +242,58 @@ export interface FlaggedItem {
   timestamp: string;
   severity: 'low' | 'medium' | 'high';
   status: 'pending' | 'reviewed' | 'dismissed';
+}
+
+export type NewsCategory = 
+  | 'Campus Milestone'
+  | 'Research Milestone'
+  | 'Academic Conference'
+  | 'Global MoU & Partnership'
+  | 'University Event'
+  | 'Research Publication'
+  | 'Distinguished Lecture & IKS'
+  | 'Student Innovation';
+
+export interface UniversityAnnouncement {
+  id: string;
+  university_id?: string;
+  title: string;
+  category: NewsCategory;
+  content: string;
+  excerpt?: string;
+  published_date: string;
+  source_url?: string;
+  cover_image?: string;
+  images?: PostImage[];
+  author_name?: string;
+  author_role?: string;
+  is_featured?: boolean;
+  is_active?: boolean;
+  verification_status?: string;
+  last_verified_at?: string;
+  created_at?: string;
+}
+
+export interface CarouselSlide {
+  id: string;
+  title: string;
+  subtitle?: string;
+  tagline?: string;
+  badge_text?: string;
+  cta_text?: string;
+  cta_url?: string;
+  bg_gradient?: string;
+  bg_image?: string;
+  cover_image?: string;
+  theme_color?: 'gold' | 'cyan' | 'navy' | 'indigo' | 'amber';
+  order: number;
+  is_active: boolean;
+}
+
+export interface TickerItem {
+  id: string;
+  text: string;
+  link_url?: string;
+  is_active: boolean;
+  priority: number;
 }

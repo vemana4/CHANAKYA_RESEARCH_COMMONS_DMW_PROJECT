@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { MOCK_ADMIN_ANALYTICS } from '../../mock-data';
 import { RoleBadge } from '../../components/common/RoleBadge';
+import { api } from '../../services/api';
 import { 
   Users, 
   FileText, 
@@ -16,7 +17,11 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertTriangle,
-  RefreshCw
+  RefreshCw,
+  Newspaper,
+  Plus,
+  HardDrive,
+  UploadCloud
 } from 'lucide-react';
 import { 
   ResponsiveContainer, 
@@ -35,24 +40,59 @@ import {
 } from 'recharts';
 
 export const AdminDashboard: React.FC = () => {
-  const { currentUser, flaggedItems, updateFlaggedStatus } = useAppStore();
+  const { currentUser, flaggedItems, updateFlaggedStatus, members, papers, trends, posts, announcements } = useAppStore();
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d' | '6mo'>('30d');
   const [selectedSchool, setSelectedSchool] = useState<string>('All');
+  const [storageInfo, setStorageInfo] = useState<{
+    provider: string;
+    configured: boolean;
+    bucket_name: string;
+    public_url_configured: boolean;
+    local_fallback_files: number;
+    remote_reachable?: boolean;
+  } | null>(null);
+  const [isSyncingR2, setIsSyncingR2] = useState(false);
+  const [r2SyncFeedback, setR2SyncFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.getStorageStatus(true).then(setStorageInfo).catch(() => {});
+  }, []);
+
+  const handleSyncLakehouseToR2 = async () => {
+    setIsSyncingR2(true);
+    setR2SyncFeedback(null);
+    try {
+      const res = await api.syncLakehouseToR2();
+      setR2SyncFeedback(`Synced ${res.gold_parquet_objects.length} Gold Parquet tables (${res.provider}).`);
+      api.getStorageStatus(true).then(setStorageInfo).catch(() => {});
+    } catch (err: any) {
+      setR2SyncFeedback(err?.message || 'Storage sync requires an active admin backend session.');
+    } finally {
+      setIsSyncingR2(false);
+    }
+  };
 
   const pendingFlags = flaggedItems.filter(f => f.status === 'pending');
+
+  const totalMembersCount = members.length || MOCK_ADMIN_ANALYTICS.overview.totalMembers;
+  const totalPapersCount = papers.length || MOCK_ADMIN_ANALYTICS.overview.totalPapers;
+  const totalSavesCount = papers.reduce((acc, p) => acc + (p.savedByCount || (p.isSaved ? 1 : 0)), 0);
+  const activeTopicsCount = trends.length || MOCK_ADMIN_ANALYTICS.overview.activeTopics;
 
   const handleExportCSV = () => {
     const rows = [
       ['Metric', 'Value', 'Category'],
-      ['Total Registered Members', '1482', 'User Base'],
-      ['Total Scholarly Papers Indexed', '3418', 'Library'],
-      ['Total Paper Saves', '14920', 'Engagement'],
-      ['Total Discussions & Comments', '11770', 'Community'],
-      ['Active Research Clusters', '74', 'Analytics'],
-      ['School of Engineering Papers', '1120', 'Departments'],
-      ['School of Biosciences Papers', '840', 'Departments'],
-      ['School of Management Papers', '410', 'Departments'],
-      ['School of Natural Sciences Papers', '560', 'Departments'],
+      ['Total Registered Members', String(totalMembersCount), 'User Base'],
+      ['Total Scholarly Papers Indexed', String(totalPapersCount), 'Library'],
+      ['Total Paper Saves', String(totalSavesCount), 'Engagement'],
+      ['Total Discussions & Announcements', String(posts.length), 'Community'],
+      ['Active Research Clusters', String(activeTopicsCount), 'Analytics'],
+      ['School of Engineering Papers', String(papers.filter(p => p.school === 'School of Engineering').length), 'Departments'],
+      ['School of Biosciences Papers', String(papers.filter(p => p.school === 'School of Biosciences').length), 'Departments'],
+      ['School of Management Sciences Papers', String(papers.filter(p => p.school === 'School of Management Sciences').length), 'Departments'],
+      ['School of Mathematics and Natural Sciences Papers', String(papers.filter(p => p.school === 'School of Mathematics and Natural Sciences').length), 'Departments'],
+      ['School of Law, Governance and Public Policy Papers', String(papers.filter(p => p.school === 'School of Law, Governance and Public Policy').length), 'Departments'],
+      ['School of Arts, Humanities and Social Sciences Papers', String(papers.filter(p => p.school === 'School of Arts, Humanities and Social Sciences').length), 'Departments'],
     ];
     const csvContent = "data:text/csv;charset=utf-8," + rows.map(e => e.join(",")).join("\n");
     const encodedUri = encodeURI(csvContent);
@@ -96,6 +136,14 @@ export const AdminDashboard: React.FC = () => {
             </button>
 
             <Link
+              to="/admin/news"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-md"
+            >
+              <Newspaper className="w-4 h-4" />
+              <span>Post News & Dispatches</span>
+            </Link>
+
+            <Link
               to="/admin/members"
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-chanakya-gold hover:bg-chanakya-gold-hover text-chanakya-navy transition-all shadow-md"
             >
@@ -122,10 +170,10 @@ export const AdminDashboard: React.FC = () => {
             <Users className="w-4 h-4 text-chanakya-blue" />
           </div>
           <p className="font-serif font-bold text-2xl sm:text-3xl text-chanakya-navy dark:text-white">
-            {MOCK_ADMIN_ANALYTICS.overview.totalMembers.toLocaleString()}
+            {totalMembersCount.toLocaleString()}
           </p>
           <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">
-            +14% this semester
+            Verified Directory
           </p>
         </div>
 
@@ -135,7 +183,7 @@ export const AdminDashboard: React.FC = () => {
             <FileText className="w-4 h-4 text-chanakya-gold" />
           </div>
           <p className="font-serif font-bold text-2xl sm:text-3xl text-chanakya-navy dark:text-white">
-            {MOCK_ADMIN_ANALYTICS.overview.totalPapers.toLocaleString()}
+            {totalPapersCount.toLocaleString()}
           </p>
           <p className="text-[11px] text-chanakya-slate mt-1 font-mono">
             6 Academic Schools
@@ -148,10 +196,10 @@ export const AdminDashboard: React.FC = () => {
             <Bookmark className="w-4 h-4 text-indigo-500" />
           </div>
           <p className="font-serif font-bold text-2xl sm:text-3xl text-chanakya-navy dark:text-white">
-            {MOCK_ADMIN_ANALYTICS.overview.totalSaves.toLocaleString()}
+            {totalSavesCount.toLocaleString()}
           </p>
           <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">
-            4.3 saves per active user
+            Active Library Saves
           </p>
         </div>
 
@@ -161,10 +209,10 @@ export const AdminDashboard: React.FC = () => {
             <TrendingUp className="w-4 h-4 text-emerald-500" />
           </div>
           <p className="font-serif font-bold text-2xl sm:text-3xl text-chanakya-navy dark:text-white">
-            {MOCK_ADMIN_ANALYTICS.overview.activeTopics}
+            {activeTopicsCount}
           </p>
           <p className="text-[11px] text-chanakya-slate mt-1">
-            2 spontaneous topic spikes
+            Multidisciplinary Areas
           </p>
         </div>
       </div>
@@ -298,6 +346,77 @@ export const AdminDashboard: React.FC = () => {
 
       </div>
 
+      {/* University News & Main Page Happenings Admin Widget */}
+      <div className="rounded-3xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 sm:p-8 space-y-5 shadow-card">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-chanakya-border dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center">
+              <Newspaper className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-wider bg-chanakya-gold text-chanakya-navy font-bold px-2 py-0.5 rounded-full">
+                  MAIN PORTAL DISPATCHES
+                </span>
+                <span className="text-xs text-chanakya-slate">Syndicated on Homepage</span>
+              </div>
+              <h3 className="font-serif font-bold text-lg text-chanakya-navy dark:text-white">
+                Happenings at Chanakya University
+              </h3>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              to="/admin/news"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-chanakya-navy text-white text-xs font-semibold hover:bg-chanakya-navy-light dark:bg-chanakya-gold dark:text-chanakya-navy"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Post News with Photos</span>
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-chanakya-soft-grey dark:bg-slate-800 text-xs font-semibold text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white"
+            >
+              <span>View On Main Page</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {announcements.slice(0, 4).map((ann) => (
+            <div key={ann.id} className="p-4 rounded-2xl bg-chanakya-soft-grey/40 dark:bg-slate-800/40 border border-chanakya-border/60 dark:border-slate-700/60 space-y-2.5 flex flex-col justify-between">
+              <div>
+                <div className="relative h-28 rounded-xl overflow-hidden bg-slate-900 border mb-2">
+                  <img src={ann.cover_image || '/chanakya-college.png'} alt={ann.title} className="w-full h-full object-cover" />
+                  <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[9px] font-semibold bg-white/90 dark:bg-slate-900/90 text-chanakya-navy dark:text-white">
+                    {ann.category}
+                  </span>
+                  {ann.is_featured && (
+                    <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-chanakya-gold text-chanakya-navy text-[9px] font-bold">
+                      ★ Featured
+                    </span>
+                  )}
+                </div>
+                <h4 className="font-serif font-bold text-xs text-chanakya-navy dark:text-white line-clamp-2">
+                  {ann.title}
+                </h4>
+                <p className="text-[11px] text-chanakya-slate line-clamp-2 mt-1">
+                  {ann.excerpt || ann.content}
+                </p>
+              </div>
+              <div className="pt-2 border-t border-chanakya-border/60 dark:border-slate-700/60 flex items-center justify-between text-[10px] text-chanakya-slate">
+                <span>{ann.published_date}</span>
+                <Link to="/admin/news" className="text-chanakya-blue dark:text-chanakya-gold font-semibold hover:underline">
+                  Manage →
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Charts Grid: Row 2 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         
@@ -404,6 +523,122 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
+      </div>
+
+      {/* University News & Main Page Happenings Admin Widget */}
+      <div className="rounded-3xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 sm:p-8 space-y-5 shadow-card">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-chanakya-border dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center">
+              <Newspaper className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-wider bg-chanakya-gold text-chanakya-navy font-bold px-2 py-0.5 rounded-full">
+                  MAIN PORTAL DISPATCHES
+                </span>
+                <span className="text-xs text-chanakya-slate">Syndicated on Homepage</span>
+              </div>
+              <h3 className="font-serif font-bold text-lg text-chanakya-navy dark:text-white">
+                Happenings at Chanakya University
+              </h3>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              to="/admin/news"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-chanakya-navy text-white text-xs font-semibold hover:bg-chanakya-navy-light dark:bg-chanakya-gold dark:text-chanakya-navy"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Post News with Photos</span>
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-chanakya-soft-grey dark:bg-slate-800 text-xs font-semibold text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white"
+            >
+              <span>View On Main Page</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {announcements.slice(0, 4).map((ann) => (
+            <div key={ann.id} className="p-4 rounded-2xl bg-chanakya-soft-grey/40 dark:bg-slate-800/40 border border-chanakya-border/60 dark:border-slate-700/60 space-y-2.5 flex flex-col justify-between">
+              <div>
+                <div className="relative h-28 rounded-xl overflow-hidden bg-slate-900 border mb-2">
+                  <img src={ann.cover_image || '/chanakya-college.png'} alt={ann.title} className="w-full h-full object-cover" />
+                  <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded text-[9px] font-semibold bg-white/90 dark:bg-slate-900/90 text-chanakya-navy dark:text-white">
+                    {ann.category}
+                  </span>
+                  {ann.is_featured && (
+                    <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-chanakya-gold text-chanakya-navy text-[9px] font-bold">
+                      ★ Featured
+                    </span>
+                  )}
+                </div>
+                <h4 className="font-serif font-bold text-xs text-chanakya-navy dark:text-white line-clamp-2">
+                  {ann.title}
+                </h4>
+                <p className="text-[11px] text-chanakya-slate line-clamp-2 mt-1">
+                  {ann.excerpt || ann.content}
+                </p>
+              </div>
+              <div className="pt-2 border-t border-chanakya-border/60 dark:border-slate-700/60 flex items-center justify-between text-[10px] text-chanakya-slate">
+                <span>{ann.published_date}</span>
+                <Link to="/admin/news" className="text-chanakya-blue dark:text-chanakya-gold font-semibold hover:underline">
+                  Manage →
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Cloudflare R2 Object Storage & Lakehouse Backup Status */}
+      <div className="rounded-3xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 space-y-4 shadow-card">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-950/50 text-orange-600 flex items-center justify-center">
+              <HardDrive className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-serif font-bold text-base text-chanakya-navy dark:text-white">
+                  Cloudflare R2 Object Storage & Lakehouse Backup
+                </h3>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                  storageInfo?.configured
+                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                }`}>
+                  {storageInfo?.configured ? 'Cloudflare R2 Active' : 'Local Fallback Active'}
+                </span>
+              </div>
+              <p className="text-xs text-chanakya-slate mt-0.5">
+                {storageInfo
+                  ? `Bucket: ${storageInfo.bucket_name} • Public CDN URL: ${storageInfo.public_url_configured ? 'Enabled' : 'Proxied (/api/v1/storage/objects)'}${storageInfo.remote_reachable === false ? ' • Check R2 keys' : ''}`
+                  : 'Connect R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY to persist uploads & Parquet marts in Cloudflare R2.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={handleSyncLakehouseToR2}
+            disabled={isSyncingR2}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-chanakya-navy hover:bg-chanakya-navy-light text-white dark:bg-chanakya-gold dark:text-chanakya-navy text-xs font-semibold transition-all disabled:opacity-60"
+          >
+            <UploadCloud className="w-4 h-4" />
+            <span>{isSyncingR2 ? 'Syncing Parquet & Backup...' : 'Sync Gold Parquet to R2'}</span>
+          </button>
+        </div>
+
+        {r2SyncFeedback && (
+          <div className="text-xs px-3 py-2 rounded-xl bg-chanakya-soft-grey dark:bg-slate-800 text-chanakya-text dark:text-slate-200 border border-chanakya-border dark:border-slate-700">
+            {r2SyncFeedback}
+          </div>
+        )}
       </div>
 
     </div>

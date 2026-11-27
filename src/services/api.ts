@@ -1,0 +1,537 @@
+/**
+ * Chanakya Research Commons - API Service Client
+ * Connects frontend directly to the FastAPI Backend and Supabase Cloud Data Platform.
+ */
+
+function normalizeApiBaseUrl(raw?: string): string {
+  if (!raw || !raw.trim()) {
+    return import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1';
+  }
+  let url = raw.trim().replace(/\/+$/, '');
+  if (!url.startsWith('/') && !/^https?:\/\//i.test(url)) {
+    url = `https://${url}`;
+  }
+  return url.endsWith('/api/v1') ? url : `${url}/api/v1`;
+}
+
+const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_URL);
+
+export interface BackendCitation {
+  citation_id: string;
+  paper_id: string;
+  title: string;
+  authors: string[];
+  year: number;
+  doi: string;
+  source: string;
+}
+
+export interface AssistantResponse {
+  conversation_id: string;
+  message_id: string;
+  question: string;
+  answer: string;
+  citations: BackendCitation[];
+  retrieved_passages?: Array<{
+    paper_id: string;
+    passage_id: string;
+    title: string;
+    score: number;
+    text: string;
+  }>;
+}
+
+export interface HybridSearchResult {
+  query: string;
+  mode: string;
+  results: {
+    external_papers: any[];
+    institutional_papers: any[];
+    discussions: any[];
+    researchers: any[];
+  };
+}
+
+class ApiService {
+  private token: string | null = null;
+
+  constructor() {
+    this.token = localStorage.getItem('crc_auth_token');
+  }
+
+  setToken(token: string | null) {
+    this.token = token;
+    if (token) {
+      localStorage.setItem('crc_auth_token', token);
+    } else {
+      localStorage.removeItem('crc_auth_token');
+    }
+  }
+
+  getToken(): string | null {
+    return this.token;
+  }
+
+  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string>),
+    };
+
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      throw new Error(errorBody.error?.message || errorBody.detail || `Request failed: ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  // --- F1 Authentication ---
+  async login(username: string, password: string) {
+    const data = await this.request<{ access_token: string; user: any }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+    this.setToken(data.access_token);
+    return data;
+  }
+
+  // --- F3/F4 Papers & Library ---
+  async getPapers(params?: { q?: string; source?: string; year?: number; limit?: number }) {
+    const query = new URLSearchParams();
+    if (params?.q) query.append('q', params.q);
+    if (params?.source) query.append('source', params.source);
+    if (params?.year) query.append('year', params.year.toString());
+    if (params?.limit) query.append('limit', params.limit.toString());
+    
+    return this.request<any[]>(`/papers?${query.toString()}`);
+  }
+
+  async importPaper(doiOrArxiv: string, targetCollectionId?: string) {
+    return this.request<any>('/papers/import', {
+      method: 'POST',
+      body: JSON.stringify({ doi_or_arxiv: doiOrArxiv, target_collection_id: targetCollectionId }),
+    });
+  }
+
+  // --- Photo & Image Upload (Cloudflare R2 / Local) ---
+  async uploadPostImage(file: File, caption?: string): Promise<{ url: string; id: string; filename: string; size: number; width?: number; height?: number; caption?: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (caption) formData.append('caption', caption);
+
+    const headers: Record<string, string> = {};
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/posts/upload-image`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      throw new Error(errorBody.detail || 'Image upload failed. Ensure the file is under 10MB and in JPG, PNG, or WebP format.');
+    }
+
+    return response.json();
+  }
+
+  async createPost(data: {
+    title: string;
+    content: string;
+    tags?: string[];
+    images?: any[];
+    attached_paper_id?: string;
+    external_link?: string;
+  }) {
+    return this.request<any>('/posts', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deletePost(postId: string) {
+    return this.request<any>(`/posts/${postId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // --- Profile & Avatar Management ---
+  async uploadAvatar(file: File): Promise<{ avatar_url: string; status: string; thumbnail_url?: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const headers: Record<string, string> = {};
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/users/me/avatar`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      throw new Error(errorBody.detail || 'Avatar upload failed. Ensure image is under 10MB and in JPG, PNG, or WebP format.');
+    }
+
+    return response.json();
+  }
+
+  async updateProfile(updates: {
+    name?: string;
+    designation?: string;
+    department?: string;
+    research_interests?: string[];
+    bio?: string;
+    avatar?: string;
+  }) {
+    return this.request<any>('/users/me', {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  // --- Administrator User Control & Deletion ---
+  async deleteUser(userId: string) {
+    return this.request<{ status: string; message: string }>(`/users/${userId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async updateUserRole(userId: string, role: string) {
+    return this.request<any>(`/users/${userId}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+  }
+
+  async updateUserStatus(userId: string, status: 'active' | 'suspended' | 'pending') {
+    return this.request<any>(`/users/${userId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  async updateUserVerification(userId: string, isVerified: boolean) {
+    return this.request<any>(`/users/${userId}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_verified: isVerified }),
+    });
+  }
+
+  async resetUserPassword(userId: string) {
+    return this.request<{ status: string; message: string; temporary_password: string }>(`/users/${userId}/reset-password`, {
+      method: 'POST',
+    });
+  }
+
+  // --- F5 Unified Hybrid Search ---
+  async search(query: string, mode: 'hybrid' | 'keyword' | 'semantic' = 'hybrid', department?: string, year?: number) {
+    return this.request<HybridSearchResult>('/search', {
+      method: 'POST',
+      body: JSON.stringify({ query, mode, department, year }),
+    });
+  }
+
+  async getSearchSuggestions(q: string) {
+    return this.request<string[]>(`/search/suggestions?q=${encodeURIComponent(q)}`);
+  }
+
+  // --- F6 Personalized Recommendations ---
+  async getRecommendations(userId: string = 'usr-student-001', limit: number = 10) {
+    return this.request<{ recommended_papers: any[]; user_id: string }>(`/recommendations?user_id=${userId}&limit=${limit}`);
+  }
+
+  // --- F7 Topic Trends ---
+  async getTrends() {
+    return this.request<{ emerging_topics: any[]; anomaly_spikes: any[] }>('/trends');
+  }
+
+  // --- F8 Grounded Research Assistant (RAG) ---
+  async askAssistant(question: string, conversationId?: string): Promise<AssistantResponse> {
+    return this.request<AssistantResponse>('/assistant/chat', {
+      method: 'POST',
+      body: JSON.stringify({ question, conversation_id: conversationId }),
+    });
+  }
+
+  // --- F9 DuckDB Analytical Data Warehouse ---
+  async getAdminAnalytics() {
+    return this.request<any>('/admin/analytics/overview');
+  }
+
+  // --- Official Chanakya University Institutional Directory ---
+  async getUniversityInfo() {
+    return this.request<any>('/university/info');
+  }
+
+  async getSchools() {
+    return this.request<any[]>('/university/schools');
+  }
+
+  async getDepartments(schoolId?: string) {
+    const q = schoolId ? `?school_id=${encodeURIComponent(schoolId)}` : '';
+    return this.request<any[]>(`/university/departments${q}`);
+  }
+
+  async getProgrammes(schoolId?: string, level?: string) {
+    const params = new URLSearchParams();
+    if (schoolId) params.append('school_id', schoolId);
+    if (level) params.append('level', level);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return this.request<any[]>(`/university/programmes${qs}`);
+  }
+
+  async getResearchCentres() {
+    return this.request<any[]>('/university/centres');
+  }
+
+  async getFacultyDirectory(schoolId?: string, search?: string) {
+    const params = new URLSearchParams();
+    if (schoolId) params.append('school_id', schoolId);
+    if (search) params.append('search', search);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return this.request<any[]>(`/university/faculty-directory${qs}`);
+  }
+
+  async getAnnouncements(category?: string, featuredOnly?: boolean) {
+    const params = new URLSearchParams();
+    if (category && category !== 'All') params.append('category', category);
+    if (featuredOnly) params.append('featured_only', 'true');
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return this.request<any[]>(`/university/announcements${qs}`);
+  }
+
+  async getAnnouncement(id: string) {
+    return this.request<any>(`/university/announcements/${id}`);
+  }
+
+  async createAnnouncement(data: any) {
+    return this.request<any>('/university/announcements', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateAnnouncement(id: string, data: any) {
+    return this.request<any>(`/university/announcements/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteAnnouncement(id: string) {
+    return this.request<{ status: string; deleted_id: string }>(`/university/announcements/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async uploadAnnouncementPhoto(file: File, caption?: string) {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (caption) {
+      formData.append('caption', caption);
+    }
+
+    const token = this.getToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/university/announcements/upload-photo`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || err.message || 'Announcement photo upload failed');
+    }
+
+    return response.json();
+  }
+
+  // Carousel Slides
+  async getCarouselSlides() {
+    return this.request<any[]>('/university/carousel-slides');
+  }
+
+  async createCarouselSlide(data: any) {
+    return this.request<any>('/university/carousel-slides', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateCarouselSlide(id: string, data: any) {
+    return this.request<any>(`/university/carousel-slides/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteCarouselSlide(id: string) {
+    return this.request<any>(`/university/carousel-slides/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Scrolling Announcements Ticker
+  async getTickerAnnouncements() {
+    return this.request<any[]>('/university/ticker');
+  }
+
+  async createTickerAnnouncement(data: any) {
+    return this.request<any>('/university/ticker', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateTickerAnnouncement(id: string, data: any) {
+    return this.request<any>(`/university/ticker/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteTickerAnnouncement(id: string) {
+    return this.request<any>(`/university/ticker/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Official News Sync Pipeline (Chanakya University WordPress Portal)
+  async syncOfficialNews() {
+    return this.request<{
+      success: boolean;
+      added_count: number;
+      updated_count: number;
+      total_announcements: number;
+      last_synced_at: string;
+      status: string;
+    }>('/university/sync-official-news', {
+      method: 'POST',
+    });
+  }
+
+  async getSyncStatus() {
+    return this.request<{
+      last_synced_at: string;
+      status: string;
+      total_count: number;
+      source_endpoint: string;
+    }>('/university/sync-status');
+  }
+
+  // --- Cloudflare R2 Object Storage & Lakehouse Sync ---
+  async getStorageStatus(verifyRemote: boolean = false) {
+    return this.request<{
+      provider: 'cloudflare_r2' | 'local_fallback';
+      configured: boolean;
+      bucket_name: string;
+      endpoint_configured: boolean;
+      public_url_configured: boolean;
+      local_fallback_files: number;
+      remote_reachable?: boolean;
+      remote_error?: string;
+    }>(`/storage/status?verify=${verifyRemote ? 'true' : 'false'}`);
+  }
+
+  async listStorageObjects(prefix: string = '', limit: number = 100) {
+    const qs = new URLSearchParams({ prefix, limit: String(limit) });
+    return this.request<{
+      provider: string;
+      count: number;
+      items: Array<{ key: string; size: number; last_modified: string | null; url: string; provider: string }>;
+    }>(`/storage/list?${qs.toString()}`);
+  }
+
+  async uploadStorageFile(file: File, folder: 'photos' | 'papers' | 'avatars' | 'news' | 'datasets' = 'papers', caption?: string) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('folder', folder);
+    if (caption) formData.append('caption', caption);
+
+    const headers: Record<string, string> = {};
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/storage/upload`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || err.message || 'Object upload failed');
+    }
+    return response.json();
+  }
+
+  async getPresignedUploadUrl(filename: string, contentType: string = 'application/pdf', folder: string = 'papers') {
+    return this.request<{
+      supported: boolean;
+      provider: string;
+      method?: string;
+      upload_url?: string;
+      object_key: string;
+      public_url?: string;
+      fallback_upload_endpoint?: string;
+      expires_in?: number;
+    }>('/storage/presign-upload', {
+      method: 'POST',
+      body: JSON.stringify({ filename, content_type: contentType, folder }),
+    });
+  }
+
+  async uploadPaperPdf(paperId: string, file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const headers: Record<string, string> = {};
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+    const response = await fetch(`${API_BASE_URL}/papers/${encodeURIComponent(paperId)}/upload-pdf`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || 'Paper PDF upload failed');
+    }
+    return response.json();
+  }
+
+  async syncLakehouseToR2() {
+    return this.request<{
+      status: string;
+      provider: string;
+      gold_parquet_objects: Array<{ key: string; size: number; url: string }>;
+      operational_backup_url: string | null;
+    }>('/storage/sync-lakehouse', {
+      method: 'POST',
+    });
+  }
+}
+
+export const api = new ApiService();

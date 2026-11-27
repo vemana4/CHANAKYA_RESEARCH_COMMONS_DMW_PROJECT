@@ -44,9 +44,9 @@ def get_current_user(authorization: Optional[str] = Header(None)) -> CurrentUser
         # For development / swagger testing, default to student demo account if header missing
         return CurrentUser(
             user_id="usr-student-001",
-            email="student@demo.edu",
+            email="student@chanakyauniversity.edu.in",
             role="student",
-            name="Aarav Sharma",
+            name="Ananya Deshpande",
             department="Computer Science & Engineering"
         )
     

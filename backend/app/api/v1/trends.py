@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional, List
 from app.infrastructure.database.repository import db
+from app.infrastructure.cache.upstash_cache import cache
 from app.core.permissions import require_role, CurrentUser
 from ml.anomaly_detection.trend_detector import TrendAndSpamDetector
 
@@ -15,7 +16,14 @@ class FlagReviewRequest(BaseModel):
 
 @router.get("")
 def get_trending_topics(limit: int = 10):
-    return detector.get_trending_topics(limit=limit)
+    cache_key = f"crc:trends:topics:{limit}"
+    cached = cache.get(cache_key)
+    if cached:
+        return cached
+
+    trends = detector.get_trending_topics(limit=limit)
+    cache.set(cache_key, trends, ttl_seconds=300)
+    return trends
 
 @router.get("/admin/flags")
 def get_moderation_flags(user: CurrentUser = Depends(require_role(["admin"]))):

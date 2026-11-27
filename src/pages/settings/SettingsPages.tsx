@@ -11,13 +11,16 @@ import {
   Check, 
   Save,
   Lock,
-  Eye
+  Eye,
+  Camera
 } from 'lucide-react';
+import { ProfilePhotoEditModal } from '../../components/profile/ProfilePhotoEditModal';
 
 export const SettingsPage: React.FC = () => {
   const { currentUser, updateCurrentUserProfile, theme, toggleTheme } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'account' | 'appearance' | 'notifications' | 'security'>('account');
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [name, setName] = useState(currentUser?.name || '');
   const [email, setEmail] = useState(currentUser?.email || '');
   const [department, setDepartment] = useState(currentUser?.department || '');
@@ -99,12 +102,62 @@ export const SettingsPage: React.FC = () => {
 
       {/* Account Tab */}
       {activeTab === 'account' && (
-        <div className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 space-y-4 shadow-card">
-          <h3 className="font-serif font-bold text-base text-chanakya-navy dark:text-white">
-            Personal & Academic Information
-          </h3>
+        <div className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 space-y-6 shadow-card">
+          <div>
+            <h3 className="font-serif font-bold text-base text-chanakya-navy dark:text-white">
+              Scholar Identity & Profile Photo
+            </h3>
+            <p className="text-xs text-chanakya-slate">
+              Your verified academic photo is displayed on research papers, discussions, and the faculty directory.
+            </p>
+          </div>
 
-          <form onSubmit={handleSave} className="space-y-4 text-xs max-w-md">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center gap-4">
+              <div 
+                className="relative group/photo shrink-0 cursor-pointer" 
+                onClick={() => setIsPhotoModalOpen(true)}
+                title="Click to edit profile photo"
+              >
+                <img
+                  src={currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250'}
+                  alt="Current avatar"
+                  className="w-16 h-16 rounded-2xl object-cover border-2 border-chanakya-gold shadow-md"
+                />
+                <div className="absolute inset-0 rounded-2xl bg-black/40 opacity-0 group-hover/photo:opacity-100 transition-opacity flex items-center justify-center text-white">
+                  <Camera className="w-5 h-5 drop-shadow" />
+                </div>
+              </div>
+              <div>
+                <h4 className="font-bold text-sm text-chanakya-navy dark:text-white">
+                  {currentUser?.name || 'Scholar'}
+                </h4>
+                <p className="text-xs text-chanakya-slate">
+                  {currentUser?.department || 'Computer Science & Engineering'} · {currentUser?.role?.toUpperCase()}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  JPG, PNG, or WebP up to 10 MB
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsPhotoModalOpen(true)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light dark:bg-chanakya-gold dark:text-chanakya-navy shadow-xs flex items-center gap-1.5 transition-all"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Change Profile Photo</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+            <h4 className="font-bold text-xs uppercase tracking-wider text-chanakya-navy dark:text-white mb-3">
+              Academic Information
+            </h4>
+            <form onSubmit={handleSave} className="space-y-4 text-xs max-w-md">
             <div>
               <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
                 Display Name
@@ -157,6 +210,7 @@ export const SettingsPage: React.FC = () => {
             </div>
           </form>
         </div>
+      </div>
       )}
 
       {/* Appearance Tab */}
@@ -290,6 +344,12 @@ export const SettingsPage: React.FC = () => {
           </form>
         </div>
       )}
+
+      {/* Profile Photo Edit Modal */}
+      <ProfilePhotoEditModal
+        isOpen={isPhotoModalOpen}
+        onClose={() => setIsPhotoModalOpen(false)}
+      />
 
     </div>
   );
