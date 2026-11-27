@@ -89,13 +89,13 @@ Use the unified `/auth` page (`http://localhost:5173/auth` or live `/auth`) with
 
 | Persona | Institutional Email (`@chanakyauniversity.edu.in`) | Password | Role |
 | :--- | :--- | :--- | :--- |
-| **Dean / Faculty** | `h.subramanya@chanakyauniversity.edu.in` | `Chanakya#2026` | `faculty` |
-| **Faculty** | `shobana.nair@chanakyauniversity.edu.in` | `Chanakya#2026` | `faculty` |
-| **Researcher** | `krishna.prasad@chanakyauniversity.edu.in` | `Chanakya#2026` | `researcher` |
-| **Researcher** | `arjun.nair@chanakyauniversity.edu.in` | `Chanakya#2026` | `researcher` |
-| **Student** | `aarav.sharma@chanakyauniversity.edu.in` | `Chanakya#2026` | `student` |
-| **Student** | `ananya.iyer@chanakyauniversity.edu.in` | `Chanakya#2026` | `student` |
-| **University Admin** | `registrar@chanakyauniversity.edu.in` | `ChanakyaAdmin#2026` | `admin` |
+| **Dean / Faculty** | `h.subramanya@chanakyauniversity.edu.in` | `Chanakya@2026` | `faculty` |
+| **Faculty** | `shobana.p@chanakyauniversity.edu.in` | `Chanakya@2026` | `faculty` |
+| **Researcher** | `krishna.k@chanakyauniversity.edu.in` | `Chanakya@2026` | `researcher` |
+| **Researcher** | `arjun.rao@chanakyauniversity.edu.in` | `Chanakya@2026` | `researcher` |
+| **Student** | `aarav.sharma@chanakyauniversity.edu.in` | `Chanakya@2026` | `student` |
+| **Student** | `ananya.deshpande@chanakyauniversity.edu.in` | `Chanakya@2026` | `student` |
+| **University Admin** | `registrar@chanakyauniversity.edu.in` | `Admin@Chanakya2026` | `admin` |
 
 *(Quick-fill demo role presets are also seeded as `student@demo.edu`, `researcher@demo.edu`, `faculty@demo.edu`, and `admin@demo.edu` with password `demo123`.)*
 
@@ -118,7 +118,7 @@ Latest reproduced benchmark highlights (`514` papers, `59` users, `321` co-save 
 | **F5 Entity Resolution** | `Precision` / `Recall` / `F1` | Exact DOI Only: `1.000` / `0.100` / `0.182` | MinHash + LSH (16x4): **`0.909`** / **`1.000`** / **`0.952`** |
 | **F6 Recommender** (10 Holdouts) | `P@5` / `Recall@5` / `nDCG@5` | Popularity: `0.020` / `0.050` / `0.031` | Hybrid CF: **`0.160`** / **`0.400`** / **`0.277`** (`50` Assoc Rules, Mean Lift **`2.239`**) |
 | **F7 Anomaly & Trends** | `Precision` / `Recall` / `F1` | — | Spam: **`1.000`** / **`1.000`** / **`1.000`** · Spikes: **`0.667`** / **`1.000`** / **`0.800`** |
-| **F9 DuckDB Star OLAP** | Star Join + 3-Level Drill-Down | — | `5` aligned depts (`3.82ms`), Drill-down (`4.43ms`), Bronze=`8` / Silver=`True` / Gold=`4` Parquet |
+| **F9 DuckDB Star OLAP** | Star Join + 3-Level Drill-Down | — | `5` aligned depts (`3.85ms`), Drill-down (`2.89ms`, `L2=9` topics / `L3=20` members), Bronze=`8` / Silver=`True` / Gold=`4` Parquet |
 
 Run full backend and frontend test suites:
 
