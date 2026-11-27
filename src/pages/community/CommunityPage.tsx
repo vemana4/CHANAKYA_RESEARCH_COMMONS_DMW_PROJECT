@@ -21,16 +21,14 @@ import {
 
 export const CommunityPage: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const { posts, currentUser, followedTopics } = useAppStore();
+  const { posts, currentUser, followedTopics, syncPosts } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'all' | 'following' | 'popular' | 'saved'>('all');
   const [selectedTag, setSelectedTag] = useState<string>('all');
   const [searchFilter, setSearchFilter] = useState('');
-  const [liveFeedPosts, setLiveFeedPosts] = useState<CommunityPost[] | null>(null);
 
   useEffect(() => {
     if (activeTab === 'saved') {
-      setLiveFeedPosts(null);
       return;
     }
     let active = true;
@@ -46,7 +44,7 @@ export const CommunityPage: React.FC = () => {
           authorName: r.authorName || r.author?.name || 'Chanakya Scholar',
           authorRole: r.authorRole || r.author?.role || 'researcher',
           authorDept: r.authorDept || r.author?.department || 'Computer Science & Engineering',
-          authorAvatar: r.authorAvatar || '',
+          authorAvatar: r.authorAvatar || r.author?.avatar || '',
           school: r.school || 'School of Engineering',
           createdAt: r.createdAt || r.created_at || 'Recent',
           title: r.title || '',
@@ -57,13 +55,15 @@ export const CommunityPage: React.FC = () => {
           attachedPaperId: r.attached_paper_id || r.attachedPaperId,
           externalLink: r.external_link || r.externalLink,
           upvotes: Number(r.upvotes || 0),
-          hasUpvoted: Array.isArray(r.upvoted_by) && currentUser ? r.upvoted_by.includes(currentUser.id) : false,
+          hasUpvoted: typeof r.hasUpvoted === 'boolean'
+            ? r.hasUpvoted
+            : (Array.isArray(r.upvoted_by) && currentUser ? r.upvoted_by.includes(currentUser.id) : false),
           comments: Array.isArray(r.comments) ? r.comments : [],
         }));
-        setLiveFeedPosts(mapped);
+        syncPosts(mapped);
       })
-      .catch(() => {
-        if (active) setLiveFeedPosts(null);
+      .catch((err) => {
+        console.warn('[Community] Failed to fetch feed posts:', err);
       });
     return () => {
       active = false;
@@ -71,11 +71,11 @@ export const CommunityPage: React.FC = () => {
   }, [activeTab, currentUser?.id, followedTopics.length]);
 
   const sourcePosts = useMemo(() => {
-    if (activeTab === 'saved' || !liveFeedPosts || liveFeedPosts.length === 0) {
-      return posts;
+    if (activeTab === 'saved') {
+      return posts.filter(p => p.isSaved);
     }
-    return liveFeedPosts;
-  }, [activeTab, liveFeedPosts, posts]);
+    return posts;
+  }, [activeTab, posts]);
 
   // Extract all unique tags
   const allTags = useMemo(() => {
@@ -94,8 +94,7 @@ export const CommunityPage: React.FC = () => {
 
       const matchesTag = selectedTag === 'all' || post.tags.includes(selectedTag);
 
-      if (activeTab === 'following' && (!liveFeedPosts || liveFeedPosts.length === 0)) {
-        // Offline fallback filter when backend feed is unavailable
+      if (activeTab === 'following') {
         return matchesSearch && matchesTag && (post.authorRole === 'faculty' || post.authorRole === 'researcher');
       }
       if (activeTab === 'popular') {
@@ -110,7 +109,7 @@ export const CommunityPage: React.FC = () => {
       if (activeTab === 'popular') return b.upvotes - a.upvotes;
       return 0; // preserve backend personalized ranking or latest order
     });
-  }, [sourcePosts, liveFeedPosts, searchFilter, selectedTag, activeTab]);
+  }, [sourcePosts, searchFilter, selectedTag, activeTab]);
 
   return (
     <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">

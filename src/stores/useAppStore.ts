@@ -382,9 +382,12 @@ export function useAppStore() {
   };
 
   const toggleUpvotePost = (postId: string) => {
+    let targetPost = globalState.posts.find((p) => p.id === postId);
+    if (!targetPost) return;
+
+    const hasUpvoted = !targetPost.hasUpvoted;
     globalState.posts = globalState.posts.map((post) => {
       if (post.id === postId) {
-        const hasUpvoted = !post.hasUpvoted;
         return {
           ...post,
           hasUpvoted,
@@ -393,6 +396,49 @@ export function useAppStore() {
       }
       return post;
     });
+    setStorage(STORAGE_KEYS.POSTS, globalState.posts);
+    notifyListeners();
+
+    if (api.getToken()) {
+      api.toggleUpvotePost(postId)
+        .then((res) => {
+          if (res && typeof res.upvotes === 'number') {
+            globalState.posts = globalState.posts.map((p) =>
+              p.id === postId
+                ? {
+                    ...p,
+                    upvotes: res.upvotes,
+                    hasUpvoted: typeof res.hasUpvoted === 'boolean' ? res.hasUpvoted : res.user_upvoted,
+                  }
+                : p
+            );
+            setStorage(STORAGE_KEYS.POSTS, globalState.posts);
+            notifyListeners();
+          }
+        })
+        .catch((err) => {
+          console.warn('[Community] Toggle upvote sync failed:', err);
+        });
+    }
+  };
+
+  const syncPosts = (incomingPosts: CommunityPost[]) => {
+    const existingMap = new Map(globalState.posts.map((p) => [p.id, p]));
+    incomingPosts.forEach((ip) => {
+      const existing = existingMap.get(ip.id);
+      if (existing) {
+        existingMap.set(ip.id, {
+          ...ip,
+          hasUpvoted: typeof existing.hasUpvoted === 'boolean' ? existing.hasUpvoted : ip.hasUpvoted,
+          isSaved: typeof existing.isSaved === 'boolean' ? existing.isSaved : ip.isSaved,
+          upvotes: typeof existing.upvotes === 'number' && existing.hasUpvoted !== ip.hasUpvoted ? existing.upvotes : ip.upvotes,
+          comments: existing.comments && existing.comments.length > (ip.comments?.length || 0) ? existing.comments : (ip.comments || []),
+        });
+      } else {
+        existingMap.set(ip.id, ip);
+      }
+    });
+    globalState.posts = Array.from(existingMap.values());
     setStorage(STORAGE_KEYS.POSTS, globalState.posts);
     notifyListeners();
   };
@@ -490,14 +536,21 @@ export function useAppStore() {
   };
 
   const addComment = (postId: string, content: string) => {
-    if (!globalState.currentUser) return;
+    const author = globalState.currentUser || {
+      id: 'guest-scholar',
+      name: 'Visiting Scholar',
+      role: 'student' as UserRole,
+      avatar: 'https://ui-avatars.com/api/?name=Visiting+Scholar&background=002561&color=fff',
+      department: 'Academic Community Guest',
+    };
+
     const newComment: PostComment = {
       id: `comm-${Date.now()}`,
-      authorId: globalState.currentUser.id,
-      authorName: globalState.currentUser.name,
-      authorRole: globalState.currentUser.role,
-      authorAvatar: globalState.currentUser.avatar,
-      authorDept: globalState.currentUser.department,
+      authorId: author.id,
+      authorName: author.name,
+      authorRole: author.role,
+      authorAvatar: author.avatar,
+      authorDept: author.department,
       content,
       timestamp: 'Just now',
       upvotes: 0,
@@ -508,24 +561,47 @@ export function useAppStore() {
       if (post.id === postId) {
         return {
           ...post,
-          comments: [...post.comments, newComment],
+          comments: [...(post.comments || []), newComment],
         };
       }
       return post;
     });
     setStorage(STORAGE_KEYS.POSTS, globalState.posts);
     notifyListeners();
+
+    if (api.getToken()) {
+      api.addPostComment(postId, content)
+        .then((res) => {
+          if (res?.comments && Array.isArray(res.comments)) {
+            globalState.posts = globalState.posts.map((p) =>
+              p.id === postId ? { ...p, comments: res.comments } : p
+            );
+            setStorage(STORAGE_KEYS.POSTS, globalState.posts);
+            notifyListeners();
+          }
+        })
+        .catch((err) => {
+          console.warn('[Community] Add comment sync failed:', err);
+        });
+    }
   };
 
   const addReply = (postId: string, commentId: string, content: string) => {
-    if (!globalState.currentUser) return;
+    const author = globalState.currentUser || {
+      id: 'guest-scholar',
+      name: 'Visiting Scholar',
+      role: 'student' as UserRole,
+      avatar: 'https://ui-avatars.com/api/?name=Visiting+Scholar&background=002561&color=fff',
+      department: 'Academic Community Guest',
+    };
+
     const newReply: CommentReply = {
       id: `rep-${Date.now()}`,
-      authorId: globalState.currentUser.id,
-      authorName: globalState.currentUser.name,
-      authorRole: globalState.currentUser.role,
-      authorAvatar: globalState.currentUser.avatar,
-      authorDept: globalState.currentUser.department,
+      authorId: author.id,
+      authorName: author.name,
+      authorRole: author.role,
+      authorAvatar: author.avatar,
+      authorDept: author.department,
       content,
       timestamp: 'Just now',
       upvotes: 0,
@@ -535,11 +611,11 @@ export function useAppStore() {
       if (post.id === postId) {
         return {
           ...post,
-          comments: post.comments.map((comm) => {
+          comments: (post.comments || []).map((comm) => {
             if (comm.id === commentId) {
               return {
                 ...comm,
-                replies: [...comm.replies, newReply],
+                replies: [...(comm.replies || []), newReply],
               };
             }
             return comm;
@@ -550,6 +626,22 @@ export function useAppStore() {
     });
     setStorage(STORAGE_KEYS.POSTS, globalState.posts);
     notifyListeners();
+
+    if (api.getToken()) {
+      api.addPostComment(postId, content, commentId)
+        .then((res) => {
+          if (res?.comments && Array.isArray(res.comments)) {
+            globalState.posts = globalState.posts.map((p) =>
+              p.id === postId ? { ...p, comments: res.comments } : p
+            );
+            setStorage(STORAGE_KEYS.POSTS, globalState.posts);
+            notifyListeners();
+          }
+        })
+        .catch((err) => {
+          console.warn('[Community] Add reply sync failed:', err);
+        });
+    }
   };
 
   const createCollection = (title: string, description: string, isPrivate: boolean) => {
@@ -928,6 +1020,7 @@ export function useAppStore() {
     toggleFollowMember,
     toggleUpvotePost,
     toggleSavePost,
+    syncPosts,
     addPost,
     updatePost,
     deletePost,

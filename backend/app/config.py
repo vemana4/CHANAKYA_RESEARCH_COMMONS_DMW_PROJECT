@@ -116,7 +116,7 @@ class Settings(BaseSettings):
 
     # Gemini AI Research Agent (F8 Grounded RAG)
     GEMINI_API_KEY: Optional[str] = os.getenv("GEMINI_API_KEY", None)
-    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest")
 
 
 settings = Settings()

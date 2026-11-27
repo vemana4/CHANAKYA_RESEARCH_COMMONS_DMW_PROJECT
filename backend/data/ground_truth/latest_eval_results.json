@@ -5,14 +5,14 @@
       "precision_at_10": 0.17,
       "mrr": 0.8091,
       "ndcg_at_10": 0.5075,
-      "mean_latency_ms": 149.51
+      "mean_latency_ms": 147.68
     },
     "hybrid": {
       "precision_at_5": 0.42,
       "precision_at_10": 0.35,
       "mrr": 0.9167,
       "ndcg_at_10": 0.7179,
-      "mean_latency_ms": 11.24
+      "mean_latency_ms": 11.0
     }
   },
   "deduplication": {
@@ -81,10 +81,10 @@
     "star_join_matched_names": true,
     "olap_l2_topics_dept_cse": 9,
     "olap_l3_members_rag": 20,
-    "dept_query_ms": 3.85,
-    "olap_drilldown_ms": 2.89,
+    "dept_query_ms": 3.27,
+    "olap_drilldown_ms": 2.86,
     "csv_export_bytes": 432,
-    "csv_export_ms": 1.35,
+    "csv_export_ms": 2.22,
     "bronze_artifacts": 8,
     "silver_parquet_exists": true,
     "gold_parquet_files": 4

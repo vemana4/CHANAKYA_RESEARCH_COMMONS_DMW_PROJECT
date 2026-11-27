@@ -9,12 +9,12 @@ class ResearchAssistantRAG:
     """F8 Grounded Research Assistant with Verified Citations, Retrieved Passages, and Google Gemini Synthesis."""
 
     FALLBACK_MODELS = [
+        "gemini-flash-lite-latest",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-latest",
         "gemini-3.6-flash",
-        "gemini-3.5-flash",
-        "gemini-3-flash-preview",
         "gemini-3.8-flash",
-        "gemini-3.1-flash-lite-preview",
-        "gemini-2.5-flash",
     ]
 
     def __init__(self, db_repo):
@@ -109,7 +109,7 @@ class ResearchAssistantRAG:
                     "https://generativelanguage.googleapis.com/v1beta/interactions",
                     headers=headers,
                     json={"model": model, "input": full_prompt},
-                    timeout=14.0,
+                    timeout=7.0,
                 )
                 if resp.status_code == 200:
                     text = self._extract_gemini_text(resp.json())
@@ -127,7 +127,7 @@ class ResearchAssistantRAG:
                         "contents": [{"role": "user", "parts": [{"text": full_prompt}]}],
                         "generationConfig": {"temperature": 0.3, "maxOutputTokens": 900},
                     },
-                    timeout=12.0,
+                    timeout=7.0,
                 )
                 if resp.status_code == 200:
                     text = self._extract_gemini_text(resp.json())

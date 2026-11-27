@@ -314,6 +314,23 @@ class ApiService {
     return this.request<any[]>(`/posts?feed=${encodeURIComponent(feed)}`);
   }
 
+  async toggleUpvotePost(postId: string) {
+    return this.request<{ post_id: string; upvotes: number; user_upvoted: boolean; hasUpvoted?: boolean }>(
+      `/posts/${postId}/upvote`,
+      { method: 'POST' }
+    );
+  }
+
+  async addPostComment(postId: string, content: string, parentCommentId?: string) {
+    return this.request<any>(`/posts/${postId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({
+        content,
+        parent_comment_id: parentCommentId || null,
+      }),
+    });
+  }
+
   async deletePost(postId: string) {
     return this.request<any>(`/posts/${postId}`, {
       method: 'DELETE',

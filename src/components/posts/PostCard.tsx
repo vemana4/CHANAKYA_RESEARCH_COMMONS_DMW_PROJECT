@@ -606,6 +606,16 @@ export const PostCard: React.FC<PostCardProps> = ({ post, compact = false }) => 
             </button>
           </form>
 
+          {!currentUser && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-1">
+              Commenting as <span className="font-semibold text-slate-700 dark:text-slate-200">Visiting Scholar</span> ·{' '}
+              <Link to="/login" className="text-chanakya-blue hover:underline font-medium">
+                Sign in
+              </Link>{' '}
+              to post with your university profile.
+            </p>
+          )}
+
           {/* Comment Thread Items */}
           <div className="space-y-3 pt-1">
             {post.comments && post.comments.length > 0 ? (

@@ -35,6 +35,44 @@ class CreateCommentRequest(BaseModel):
 class ReportPostRequest(BaseModel):
     reason: str
 
+def format_post_comments(post_id: str) -> List[Dict[str, Any]]:
+    """Format and nest comments and replies for a given post."""
+    post_comms = [c for c in db.comments.values() if c.get("post_id") == post_id]
+    
+    root_comments = []
+    replies_by_parent = {}
+    
+    for c in post_comms:
+        author = c.get("author") or {}
+        author_id = author.get("id") or c.get("author_id", "usr-student-001")
+        prof = db.profiles.get(author_id, {})
+        
+        formatted = {
+            "id": c["id"],
+            "postId": post_id,
+            "content": c.get("content", ""),
+            "authorId": author_id,
+            "authorName": author.get("name") or prof.get("name", "Chanakya Scholar"),
+            "authorRole": author.get("role") or prof.get("role", "researcher"),
+            "authorAvatar": author.get("avatar") or prof.get("avatar_url", ""),
+            "authorDept": author.get("department") or prof.get("department", "Computer Science & Engineering"),
+            "timestamp": c.get("created_at", "Recently"),
+            "upvotes": int(c.get("upvotes", 0) or 0),
+            "parentCommentId": c.get("parent_comment_id"),
+            "replies": []
+        }
+        
+        parent_id = c.get("parent_comment_id")
+        if parent_id:
+            replies_by_parent.setdefault(parent_id, []).append(formatted)
+        else:
+            root_comments.append(formatted)
+            
+    for rc in root_comments:
+        rc["replies"] = replies_by_parent.get(rc["id"], [])
+        
+    return root_comments
+
 @router.post("/upload-image")
 async def upload_post_image(
     file: UploadFile = File(...),
@@ -114,7 +152,16 @@ def list_posts(
     else:
         posts.sort(key=lambda x: x.get("created_at", ""), reverse=True)
 
-    return posts[:limit]
+    results = []
+    for p in posts[:limit]:
+        p_copy = dict(p)
+        comms = format_post_comments(p["id"])
+        p_copy["comments"] = comms
+        p_copy["comments_count"] = len(comms)
+        p_copy["upvotes"] = int(p_copy.get("upvotes", 0) or 0)
+        p_copy["hasUpvoted"] = bool(viewer_id and viewer_id in p_copy.get("upvoted_by", []))
+        results.append(p_copy)
+    return results
 
 @router.post("")
 def create_post(req: CreatePostRequest, user: CurrentUser = Depends(get_current_user)):
@@ -159,17 +206,26 @@ def create_post(req: CreatePostRequest, user: CurrentUser = Depends(get_current_
     return new_post
 
 @router.get("/{post_id}")
-def get_post(post_id: str):
+def get_post(post_id: str, request: Request):
     p = db.posts.get(post_id)
     if not p:
         raise HTTPException(status_code=404, detail="Post not found")
     
-    # Retrieve comments for this post
-    post_comments = [c for c in db.comments.values() if c.get("post_id") == post_id]
-    return {
-        **p,
-        "comments": post_comments
-    }
+    viewer_id = None
+    auth_hdr = request.headers.get("authorization", "")
+    if auth_hdr.startswith("Bearer "):
+        try:
+            viewer_id = decode_token(auth_hdr.split(" ", 1)[1]).get("sub")
+        except Exception:
+            viewer_id = None
+
+    p_copy = dict(p)
+    comms = format_post_comments(post_id)
+    p_copy["comments"] = comms
+    p_copy["comments_count"] = len(comms)
+    p_copy["upvotes"] = int(p_copy.get("upvotes", 0) or 0)
+    p_copy["hasUpvoted"] = bool(viewer_id and viewer_id in p_copy.get("upvoted_by", []))
+    return p_copy
 
 @router.delete("/{post_id}")
 def delete_post(post_id: str, user: CurrentUser = Depends(get_current_user)):
@@ -220,16 +276,37 @@ def add_comment(post_id: str, req: CreateCommentRequest, user: CurrentUser = Dep
             "id": user.id,
             "name": author_prof.get("name", user.name),
             "role": user.role,
-            "department": author_prof.get("department", "CSE")
+            "department": author_prof.get("department", "Computer Science & Engineering"),
+            "avatar": author_prof.get("avatar_url", "")
         },
-        "created_at": datetime.now(timezone.utc).isoformat()
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "upvotes": 0
     }
 
     db.comments[comm_id] = new_comment
     db.posts[post_id]["comments_count"] = db.posts[post_id].get("comments_count", 0) + 1
     db.save()
 
-    return new_comment
+    # Outbox event
+    db.publish_outbox("comment.created", user.id, {"post_id": post_id, "comment_id": comm_id})
+
+    formatted_comms = format_post_comments(post_id)
+    return {
+        "id": comm_id,
+        "postId": post_id,
+        "content": req.content,
+        "authorId": user.id,
+        "authorName": author_prof.get("name", user.name),
+        "authorRole": user.role,
+        "authorAvatar": author_prof.get("avatar_url", ""),
+        "authorDept": author_prof.get("department", "Computer Science & Engineering"),
+        "timestamp": "Just now",
+        "upvotes": 0,
+        "parentCommentId": req.parent_comment_id,
+        "replies": [],
+        "comments": formatted_comms,
+        "comments_count": len(formatted_comms)
+    }
 
 @router.post("/{post_id}/upvote")
 def toggle_upvote(post_id: str, user: CurrentUser = Depends(get_current_user)):
@@ -249,7 +326,12 @@ def toggle_upvote(post_id: str, user: CurrentUser = Depends(get_current_user)):
         upvoted = True
 
     db.save()
-    return {"post_id": post_id, "upvotes": post["upvotes"], "user_upvoted": upvoted}
+    return {
+        "post_id": post_id,
+        "upvotes": post["upvotes"],
+        "user_upvoted": upvoted,
+        "hasUpvoted": upvoted
+    }
 
 @router.post("/{post_id}/report")
 def report_post(post_id: str, req: ReportPostRequest, user: CurrentUser = Depends(get_current_user)):
