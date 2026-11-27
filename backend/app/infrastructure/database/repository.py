@@ -65,13 +65,25 @@ class OperationalDatabase:
                 resp = client.get(f"{settings.SUPABASE_URL}/rest/v1/papers?select=*&limit=1000", headers=self.supabase_headers)
                 if resp.status_code == 200:
                     for p in resp.json():
-                        self.papers[p["id"]] = p
+                        pid = p.get("id", "")
+                        if (
+                            not pid
+                            or pid.startswith("paper-synth-")
+                            or pid.startswith("paper-dup-")
+                            or pid in ("paper-001", "paper-chanakya-001")
+                        ):
+                            continue
+                        existing_p = self.papers.get(pid, {})
+                        merged_p = {**existing_p, **{k: v for k, v in p.items() if v is not None}}
+                        self.papers[pid] = merged_p
                 # Profiles
                 resp = client.get(f"{settings.SUPABASE_URL}/rest/v1/profiles?select=*&limit=500", headers=self.supabase_headers)
                 if resp.status_code == 200:
                     for prof in resp.json():
-                        if prof.get("user_id"):
-                            self.profiles[prof["user_id"]] = prof
+                        uid = prof.get("user_id")
+                        if uid:
+                            existing_prof = self.profiles.get(uid, {})
+                            self.profiles[uid] = {**existing_prof, **{k: v for k, v in prof.items() if v is not None}}
         except Exception as e:
             print(f"[OperationalDatabase] Supabase sync notice: {e}")
 

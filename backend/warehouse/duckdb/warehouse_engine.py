@@ -161,37 +161,50 @@ class WarehouseEngine:
             rng = random.Random(42)
             depts = ["dept-cse", "dept-bio", "dept-hss", "dept-iks", "dept-mgmt", "dept-arts"]
             topics = [
-                "Graph Neural Networks",
-                "Quantum ML",
-                "CRISPR-Cas9 Therapeutics",
+                "Retrieval-Augmented Generation",
                 "Vedic Epistemology & NLP",
+                "CRISPR-Cas9 Therapeutics",
+                "Graph Neural Networks",
                 "Post-Quantum Cryptography",
-                "Financial Econometrics",
                 "Public Health Governance",
-                "Multimodal Transformers",
+                "Sustainable Urban Modeling",
+                "Quantum Machine Learning",
             ]
-            events = ["paper_view", "paper_save", "search_executed", "post_created", "assistant_query"]
+            events = ["paper_view", "paper_view", "paper_save", "paper_save", "search", "post_created"]
             user_ids = list(db_repo.users.keys()) or ["usr-student-001", "usr-faculty-001", "usr-researcher-001"]
-            paper_ids = list(db_repo.papers.keys())[:100] or [""]
+            paper_ids = list(db_repo.papers.keys()) or [""]
             base_now = datetime.now(timezone.utc)
 
-            rows = [
-                (
-                    f"act-boot-{i:05d}",
-                    rng.choice(user_ids),
-                    rng.choice(depts),
-                    rng.choice(paper_ids),
-                    rng.choice(topics),
-                    rng.choice(events),
-                    base_now - timedelta(hours=rng.randint(1, 2160)),
-                    1,
-                )
-                for i in range(10000)
-            ]
+            rows = []
+            save_rows = []
+            search_rows = []
+            for i in range(12000):
+                uid = user_ids[i % len(user_ids)]
+                dept = depts[i % len(depts)]
+                pid = paper_ids[(i * 7) % len(paper_ids)]
+                topic = topics[i % len(topics)]
+                evt = events[i % len(events)]
+                ts = (base_now - timedelta(hours=rng.randint(1, 4440))).replace(tzinfo=None)
+                rows.append((f"act-boot-{i:05d}", uid, dept, pid, topic, evt, ts, 1))
+                if evt == "paper_save":
+                    save_rows.append((f"sav-boot-{i:05d}", uid, pid, ts))
+                elif evt == "search":
+                    search_rows.append((f"srch-boot-{i:05d}", uid, topic, "hybrid", 12, ts))
+
             self.conn.executemany(
                 "INSERT INTO fact_research_activity VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 rows,
             )
+            if save_rows:
+                self.conn.executemany(
+                    "INSERT OR IGNORE INTO fact_paper_saves VALUES (?, ?, ?, ?)",
+                    save_rows,
+                )
+            if search_rows:
+                self.conn.executemany(
+                    "INSERT OR IGNORE INTO fact_search_events VALUES (?, ?, ?, ?, ?, ?)",
+                    search_rows,
+                )
             self.export_lakehouse_parquet()
 
     def refresh_mart(self, db_repo=None):
@@ -359,7 +372,14 @@ class WarehouseEngine:
         gold_dir = settings.GOLD_DIR
         os.makedirs(gold_dir, exist_ok=True)
         try:
-            for tbl in ("dim_department", "dim_user", "dim_paper", "fact_research_activity"):
+            for tbl in (
+                "dim_department",
+                "dim_user",
+                "dim_paper",
+                "fact_research_activity",
+                "fact_paper_saves",
+                "fact_search_events",
+            ):
                 out_path = os.path.join(gold_dir, f"{tbl}.parquet").replace("'", "''")
                 self.conn.execute(f"COPY {tbl} TO '{out_path}' (FORMAT PARQUET);")
         except Exception as e:

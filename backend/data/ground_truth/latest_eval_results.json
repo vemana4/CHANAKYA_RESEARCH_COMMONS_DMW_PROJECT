@@ -1,18 +1,18 @@
 {
   "search": {
     "keyword": {
-      "precision_at_5": 0.26,
-      "precision_at_10": 0.17,
-      "mrr": 0.8091,
-      "ndcg_at_10": 0.5075,
-      "mean_latency_ms": 147.68
+      "precision_at_5": 0.38,
+      "precision_at_10": 0.25,
+      "mrr": 0.6421,
+      "ndcg_at_10": 0.4569,
+      "mean_latency_ms": 235.34
     },
     "hybrid": {
-      "precision_at_5": 0.42,
-      "precision_at_10": 0.35,
-      "mrr": 0.9167,
-      "ndcg_at_10": 0.7179,
-      "mean_latency_ms": 11.0
+      "precision_at_5": 0.36,
+      "precision_at_10": 0.27,
+      "mrr": 0.5843,
+      "ndcg_at_10": 0.4598,
+      "mean_latency_ms": 56.77
     }
   },
   "deduplication": {
@@ -35,21 +35,21 @@
     }
   },
   "recommender": {
-    "evaluated_users": 10,
+    "evaluated_users": 12,
     "popularity_baseline": {
-      "precision_at_5": 0.02,
-      "recall_at_5": 0.05,
-      "ndcg_at_5": 0.0307
+      "precision_at_5": 0.0,
+      "recall_at_5": 0.0,
+      "ndcg_at_5": 0.0
     },
     "hybrid_cf_recommender": {
-      "precision_at_5": 0.16,
-      "recall_at_5": 0.4,
-      "ndcg_at_5": 0.2773
+      "precision_at_5": 0.0833,
+      "recall_at_5": 0.1389,
+      "ndcg_at_5": 0.1109
     },
     "association_rules": {
       "rules_evaluated": 50,
-      "mean_lift": 2.239,
-      "mean_confidence": 0.515
+      "mean_lift": 2.658,
+      "mean_confidence": 0.772
     }
   },
   "anomalies_and_trends": {
@@ -63,7 +63,6 @@
     },
     "trend_spike_detection": {
       "predicted_spikes": [
-        "CRISPR-Cas9 Therapeutics",
         "Retrieval-Augmented Generation",
         "Vedic Epistemology & NLP"
       ],
@@ -71,22 +70,22 @@
         "Retrieval-Augmented Generation",
         "Vedic Epistemology & NLP"
       ],
-      "precision": 0.6667,
+      "precision": 1.0,
       "recall": 1.0,
-      "f1": 0.8
+      "f1": 1.0
     }
   },
   "warehouse": {
-    "star_join_department_rows": 5,
+    "star_join_department_rows": 6,
     "star_join_matched_names": true,
     "olap_l2_topics_dept_cse": 9,
     "olap_l3_members_rag": 20,
-    "dept_query_ms": 3.27,
-    "olap_drilldown_ms": 2.86,
-    "csv_export_bytes": 432,
-    "csv_export_ms": 2.22,
-    "bronze_artifacts": 8,
+    "dept_query_ms": 3.99,
+    "olap_drilldown_ms": 2.85,
+    "csv_export_bytes": 678,
+    "csv_export_ms": 1.54,
+    "bronze_artifacts": 146,
     "silver_parquet_exists": true,
-    "gold_parquet_files": 4
+    "gold_parquet_files": 6
   }
 }

@@ -664,7 +664,7 @@ def test_paper_pdf_upload_and_admin_lakehouse_sync():
     assert sync_res.status_code == 200
     sdata = sync_res.json()
     assert sdata["status"] == "SUCCESS"
-    assert len(sdata["gold_parquet_objects"]) == 4
+    assert len(sdata["gold_parquet_objects"]) >= 4
 
     list_res = client.get("/api/v1/storage/list?prefix=lakehouse/gold", headers=headers)
     assert list_res.status_code == 200
@@ -1195,6 +1195,9 @@ def test_v2_silver_parquet_lakehouse_integrity():
         f"SELECT COUNT(*) FROM read_parquet('{silver_path}')"
     ).fetchone()[0]
     assert row_count >= 500
+    assert len(db.users) >= 50
+    assert len(db.posts) + len(db.comments) >= 2000
+    assert all(not pid.startswith("paper-synth-") for pid in db.papers.keys())
 
 
 

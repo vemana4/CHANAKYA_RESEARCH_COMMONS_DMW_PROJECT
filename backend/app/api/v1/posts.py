@@ -35,9 +35,13 @@ class CreateCommentRequest(BaseModel):
 class ReportPostRequest(BaseModel):
     reason: str
 
-def format_post_comments(post_id: str) -> List[Dict[str, Any]]:
+def format_post_comments(post_id: str, prefiltered_comms: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """Format and nest comments and replies for a given post."""
-    post_comms = [c for c in db.comments.values() if c.get("post_id") == post_id]
+    post_comms = (
+        prefiltered_comms
+        if prefiltered_comms is not None
+        else [c for c in db.comments.values() if c.get("post_id") == post_id]
+    )
     
     root_comments = []
     replies_by_parent = {}
@@ -152,10 +156,15 @@ def list_posts(
     else:
         posts.sort(key=lambda x: x.get("created_at", ""), reverse=True)
 
+    # Group comments once in O(C) so listing posts remains sub-millisecond with 2,000+ comments
+    comments_by_post: Dict[str, List[Dict[str, Any]]] = {}
+    for c in db.comments.values():
+        comments_by_post.setdefault(c.get("post_id", ""), []).append(c)
+
     results = []
     for p in posts[:limit]:
         p_copy = dict(p)
-        comms = format_post_comments(p["id"])
+        comms = format_post_comments(p["id"], comments_by_post.get(p["id"], []))
         p_copy["comments"] = comms
         p_copy["comments_count"] = len(comms)
         p_copy["upvotes"] = int(p_copy.get("upvotes", 0) or 0)

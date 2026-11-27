@@ -94,16 +94,20 @@ def fetch_openalex_papers(query: str = "machine learning bioinformatics", per_pa
     try:
         resp = httpx.get(
             "https://api.openalex.org/works",
-            params={"search": query, "per-page": per_page},
-            headers={"User-Agent": settings.USER_AGENT},
-            timeout=10.0,
+            params={
+                "search": query,
+                "per-page": per_page,
+                "mailto": "research@chanakyauniversity.edu.in",
+            },
+            headers={"User-Agent": "ChanakyaResearchCommons/1.0 (mailto:research@chanakyauniversity.edu.in)"},
+            timeout=15.0,
         )
         if resp.status_code != 200:
             return []
-        _save_bronze_raw("openalex", datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"), resp.text)
+        _save_bronze_raw("openalex", datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f"), resp.text)
         data = resp.json()
         for work in data.get("results", []):
-            title = (work.get("title") or "").strip()
+            title = re.sub(r"\s+", " ", (work.get("title") or "")).strip()
             if not title:
                 continue
             raw_doi = (work.get("doi") or "").replace("https://doi.org/", "").strip()
@@ -112,6 +116,11 @@ def fetch_openalex_papers(query: str = "machine learning bioinformatics", per_pa
                 (a.get("author") or {}).get("display_name", "")
                 for a in (work.get("authorships") or [])[:6]
                 if (a.get("author") or {}).get("display_name")
+            ]
+            concepts = [
+                c.get("display_name")
+                for c in ((work.get("topics") or [])[:4] or (work.get("concepts") or [])[:4])
+                if c.get("display_name")
             ]
             oa_id = (work.get("id") or "").rsplit("/", 1)[-1]
             papers.append({
@@ -123,8 +132,60 @@ def fetch_openalex_papers(query: str = "machine learning bioinformatics", per_pa
                 "doi": raw_doi or f"10.1000/openalex.{oa_id}",
                 "primary_source": "OpenAlex",
                 "sources": ["OpenAlex"],
+                "keywords": concepts,
                 "citation_count": int(work.get("cited_by_count") or 0),
                 "pdf_url": (work.get("primary_location") or {}).get("pdf_url") or work.get("id"),
+                "ingested_at": datetime.now(timezone.utc).isoformat(),
+            })
+    except Exception:
+        return []
+    return papers
+
+
+def fetch_crossref_papers(query: str = "retrieval augmented generation", rows: int = 10) -> List[Dict[str, Any]]:
+    """Fetch DOI-backed scholarly records from Crossref API and store unchanged JSON in Bronze."""
+    papers: List[Dict[str, Any]] = []
+    try:
+        resp = httpx.get(
+            "https://api.crossref.org/works",
+            params={"query": query, "rows": rows},
+            headers={"User-Agent": "ChanakyaResearchCommons/1.0 (mailto:research@chanakyauniversity.edu.in)"},
+            timeout=15.0,
+        )
+        if resp.status_code != 200:
+            return []
+        _save_bronze_raw("crossref", datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f"), resp.text)
+        items = (resp.json().get("message") or {}).get("items") or []
+        for item in items:
+            titles = item.get("title") or []
+            title = re.sub(r"\s+", " ", (titles[0] if titles else "")).strip()
+            if not title:
+                continue
+            doi = (item.get("DOI") or "").strip()
+            if not doi:
+                continue
+            authors = [
+                f"{a.get('given', '')} {a.get('family', '')}".strip()
+                for a in (item.get("author") or [])[:6]
+                if a.get("family") or a.get("given")
+            ]
+            pub_parts = ((item.get("published") or {}).get("date-parts") or [[2025]])[0]
+            year = int(pub_parts[0]) if pub_parts else 2025
+            raw_abs = re.sub(r"<[^>]+>", " ", item.get("abstract") or "")
+            abstract = re.sub(r"\s+", " ", raw_abs).strip()
+            safe_id = re.sub(r"[^a-zA-Z0-9._-]", "_", doi)[:48]
+            papers.append({
+                "id": f"paper-cr-{safe_id}",
+                "title": title,
+                "abstract": abstract or f"Peer-reviewed scholarly publication indexed via Crossref ({doi}).",
+                "authors": authors or ["Crossref Contributor"],
+                "year": year,
+                "doi": doi,
+                "primary_source": "Crossref",
+                "sources": ["Crossref"],
+                "keywords": (item.get("subject") or [])[:4],
+                "citation_count": int(item.get("is-referenced-by-count") or 0),
+                "pdf_url": item.get("URL") or f"https://doi.org/{doi}",
                 "ingested_at": datetime.now(timezone.utc).isoformat(),
             })
     except Exception:
