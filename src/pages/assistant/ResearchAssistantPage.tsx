@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAppStore } from '../../stores/useAppStore';
+import { api } from '../../services/api';
 import { 
   Bot, 
   Send, 
@@ -32,10 +33,25 @@ export const ResearchAssistantPage: React.FC = () => {
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [expandedPassageId, setExpandedPassageId] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
+  const [geminiMeta, setGeminiMeta] = useState<{ connected: boolean; model: string }>({
+    connected: false,
+    model: 'Chanakya RAG',
+  });
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const activeConv = conversations.find(c => c.id === activeConversationId) || conversations[0];
+
+  useEffect(() => {
+    api
+      .getAssistantStatus()
+      .then((st) => {
+        setGeminiMeta({ connected: Boolean(st.gemini_connected), model: st.model });
+      })
+      .catch(() => {
+        // fallback indicator stays passive
+      });
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -106,14 +122,16 @@ export const ResearchAssistantPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Demo Notice at Bottom */}
+        {/* Grounded AI Engine Status */}
         <div className="pt-3 border-t border-chanakya-border/60 dark:border-slate-800 text-[10px] text-chanakya-slate space-y-1">
           <p className="font-semibold text-chanakya-text dark:text-slate-300 flex items-center gap-1">
             <Sparkles className="w-3 h-3 text-chanakya-gold" />
-            Retrieval-Augmented Assistant
+            {geminiMeta.connected ? `Google Gemini (${geminiMeta.model})` : 'Retrieval-Augmented Assistant'}
           </p>
           <p className="leading-tight">
-            Synthesizes answers grounded with verified passages from the Chanakya University corpus.
+            {geminiMeta.connected
+              ? 'Live Gemini AI synthesis grounded with cited abstracts from the Chanakya University corpus.'
+              : 'Synthesizes answers grounded with verified passages from the Chanakya University corpus.'}
           </p>
         </div>
       </div>

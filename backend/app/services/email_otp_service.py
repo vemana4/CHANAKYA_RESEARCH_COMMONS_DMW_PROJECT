@@ -4,7 +4,7 @@ import secrets
 import smtplib
 import time
 from email.message import EmailMessage
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 import httpx
 from fastapi import HTTPException
 from app.config import settings
@@ -15,12 +15,17 @@ class EmailOTPService:
     """Real Email 6-Digit OTP dispatch and verification backed by Upstash Redis, SMTP, Resend, or Supabase Auth."""
 
     def get_active_provider(self) -> str:
+        preferred = (settings.OTP_PROVIDER or "supabase_auth").strip().lower()
+        if preferred == "smtp" and settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
+            return "smtp"
+        if preferred == "resend" and settings.RESEND_API_KEY:
+            return "resend"
+        if settings.SUPABASE_URL and settings.SUPABASE_ANON_KEY:
+            return "supabase_auth"
         if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
             return "smtp"
         if settings.RESEND_API_KEY:
             return "resend"
-        if settings.SUPABASE_URL and settings.SUPABASE_ANON_KEY:
-            return "supabase_auth"
         return "unconfigured"
 
     @staticmethod
@@ -121,29 +126,36 @@ class EmailOTPService:
                 detail=f"Resend email delivery failed ({resp.status_code}): {resp.text[:160]}",
             )
 
-    def _send_via_supabase_auth(self, recipient: str):
+    def _send_via_supabase_auth(self, recipient: str, redirect_to: Optional[str] = None):
+        params = {"redirect_to": redirect_to} if redirect_to else None
         resp = httpx.post(
             f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/otp",
             headers={
                 "apikey": settings.SUPABASE_ANON_KEY,
                 "Content-Type": "application/json",
             },
+            params=params,
             json={"email": recipient, "create_user": True},
             timeout=12.0,
         )
         if resp.status_code == 429:
             raise HTTPException(
                 status_code=429,
-                detail="Supabase email rate limit reached. Wait briefly or configure SMTP_HOST / RESEND_API_KEY for unlimited OTP delivery.",
+                detail="Supabase Auth email rate limit reached. Wait a few minutes before requesting another OTP.",
             )
         if resp.status_code >= 400:
+            try:
+                err_json = resp.json()
+                msg = err_json.get("msg") or err_json.get("error_description") or resp.text[:180]
+            except Exception:
+                msg = resp.text[:180]
             raise HTTPException(
                 status_code=502,
-                detail=f"Supabase Email OTP dispatch failed ({resp.status_code}): {resp.text[:180]}",
+                detail=f"Supabase Email OTP dispatch failed ({resp.status_code}): {msg}",
             )
 
     def _verify_via_supabase_auth(self, email: str, otp: str) -> bool:
-        for otp_type in ("email", "magiclink", "signup"):
+        for otp_type in ("email", "signup", "magiclink", "recovery"):
             try:
                 resp = httpx.post(
                     f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/verify",
@@ -160,13 +172,58 @@ class EmailOTPService:
                 continue
         return False
 
-    def request_otp(self, email: str, purpose: str) -> Dict[str, Any]:
+    def verify_supabase_access_token(self, access_token: str) -> Dict[str, Any]:
+        if not settings.SUPABASE_URL or not settings.SUPABASE_ANON_KEY:
+            raise HTTPException(status_code=503, detail="Supabase Auth is not configured.")
+        resp = httpx.get(
+            f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/user",
+            headers={
+                "apikey": settings.SUPABASE_ANON_KEY,
+                "Authorization": f"Bearer {access_token.strip()}",
+            },
+            timeout=10.0,
+        )
+        if resp.status_code != 200:
+            raise HTTPException(status_code=401, detail="Invalid or expired Supabase session token.")
+        data = resp.json()
+        if not data.get("email"):
+            raise HTTPException(status_code=401, detail="Supabase user record does not contain a verified email.")
+        return data
+
+    def verify_supabase_token_hash(self, token_hash: str, token_type: str = "magiclink") -> Dict[str, Any]:
+        if not settings.SUPABASE_URL or not settings.SUPABASE_ANON_KEY:
+            raise HTTPException(status_code=503, detail="Supabase Auth is not configured.")
+        candidate_types = []
+        for t in (token_type, "magiclink", "email", "signup", "recovery"):
+            if t and t not in candidate_types:
+                candidate_types.append(t)
+        for t in candidate_types:
+            try:
+                resp = httpx.post(
+                    f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/verify",
+                    headers={
+                        "apikey": settings.SUPABASE_ANON_KEY,
+                        "Content-Type": "application/json",
+                    },
+                    json={"token_hash": token_hash.strip(), "type": t},
+                    timeout=10.0,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    user_info = data.get("user") or data
+                    if user_info.get("email"):
+                        return user_info
+            except Exception:
+                continue
+        raise HTTPException(status_code=401, detail="Invalid or expired Supabase verification link.")
+
+    def request_otp(self, email: str, purpose: str, redirect_to: Optional[str] = None) -> Dict[str, Any]:
         clean_email = email.strip().lower()
         provider = self.get_active_provider()
         if provider == "unconfigured":
             raise HTTPException(
                 status_code=503,
-                detail="Email OTP provider is not configured. Configure SMTP_HOST/SMTP_USER/SMTP_PASSWORD, RESEND_API_KEY, or SUPABASE_URL.",
+                detail="Supabase Auth OTP provider is not configured. Check SUPABASE_URL and SUPABASE_ANON_KEY.",
             )
 
         cd_key = self._cooldown_key(clean_email, purpose)
@@ -201,7 +258,7 @@ class EmailOTPService:
             )
             delivery_note = "Check your email inbox (or Spam folder) for the 6-digit verification code."
         else:
-            self._send_via_supabase_auth(clean_email)
+            self._send_via_supabase_auth(clean_email, redirect_to=redirect_to)
             cache.set(
                 otp_key,
                 {
@@ -211,7 +268,9 @@ class EmailOTPService:
                 },
                 ttl_seconds=settings.OTP_EXPIRY_SECONDS,
             )
-            delivery_note = "Sent via Supabase Auth Mailer. Ensure Supabase Auth Email Template prints {{ .Token }} for 6-digit entry (or set SMTP_* for custom Gmail 6-digit OTP)."
+            delivery_note = (
+                "Sent via Supabase Auth. Enter the 6-8 digit code from your email (or click the verification link in the email)."
+            )
 
         cache.set(cd_key, {"until": now + settings.OTP_COOLDOWN_SECONDS}, ttl_seconds=settings.OTP_COOLDOWN_SECONDS)
         return {
@@ -220,25 +279,23 @@ class EmailOTPService:
             "masked_email": self._mask_email(clean_email),
             "expires_in": settings.OTP_EXPIRY_SECONDS,
             "cooldown_seconds": settings.OTP_COOLDOWN_SECONDS,
-            "message": f"6-digit verification code sent to {self._mask_email(clean_email)}.",
+            "message": f"Supabase verification OTP sent to {self._mask_email(clean_email)}.",
             "delivery_note": delivery_note,
         }
 
     def verify_otp(self, email: str, otp: str, purpose: str) -> str:
         clean_email = email.strip().lower()
         clean_otp = (otp or "").strip()
-        if not clean_otp or len(clean_otp) != 6 or not clean_otp.isdigit():
-            raise HTTPException(status_code=400, detail="Enter a valid 6-digit numeric OTP code.")
+        if not clean_otp or not (6 <= len(clean_otp) <= 8) or not clean_otp.isdigit():
+            raise HTTPException(status_code=400, detail="Enter a valid 6 to 8 digit numeric OTP code.")
 
         otp_key = self._otp_key(clean_email, purpose)
         record = cache.get(otp_key)
 
         if not record:
-            if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
-                raise HTTPException(status_code=400, detail="OTP expired or not requested. Please request a new code.")
-            if settings.SUPABASE_URL and settings.SUPABASE_ANON_KEY and self._verify_via_supabase_auth(clean_email, clean_otp):
+            if self.get_active_provider() == "supabase_auth" and self._verify_via_supabase_auth(clean_email, clean_otp):
                 return "supabase_auth"
-            raise HTTPException(status_code=400, detail="Invalid or expired OTP code. Please request a new code.")
+            raise HTTPException(status_code=400, detail="OTP expired or not requested. Please request a new code.")
 
         if int(time.time()) > int(record.get("expires_at", 0)):
             cache.delete(otp_key)

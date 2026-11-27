@@ -13,6 +13,10 @@ class ChatRequest(BaseModel):
     question: str
     conversation_id: Optional[str] = None
 
+@router.get("/status")
+def assistant_status():
+    return rag_engine.get_status()
+
 @router.post("/chat")
 def ask_assistant(req: ChatRequest, user: CurrentUser = Depends(get_current_user)):
     return rag_engine.answer_question(req.question, req.conversation_id)

@@ -97,7 +97,8 @@ class Settings(BaseSettings):
     R2_ENDPOINT_URL: Optional[str] = os.getenv("R2_ENDPOINT_URL", None)
     R2_PUBLIC_URL: Optional[str] = os.getenv("R2_PUBLIC_URL", None)
 
-    # Real Email & Mail OTP Delivery (SMTP / Resend / Supabase Auth OTP)
+    # Real Email & Mail OTP Delivery (Supabase Auth OTP Primary / SMTP / Resend)
+    OTP_PROVIDER: str = os.getenv("OTP_PROVIDER", "supabase_auth")
     SMTP_HOST: Optional[str] = os.getenv("SMTP_HOST", None)
     SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
     SMTP_USER: Optional[str] = os.getenv("SMTP_USER", None)
@@ -112,6 +113,10 @@ class Settings(BaseSettings):
 
     # Ingestion user agent
     USER_AGENT: str = "ChanakyaResearchCommons/1.0 (academic-project; chanakyauniversity.edu.in)"
+
+    # Gemini AI Research Agent (F8 Grounded RAG)
+    GEMINI_API_KEY: Optional[str] = os.getenv("GEMINI_API_KEY", None)
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
 
 
 settings = Settings()

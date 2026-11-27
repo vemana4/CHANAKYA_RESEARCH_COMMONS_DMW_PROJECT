@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { api } from '../../services/api';
 import { UserRole } from '../../types';
@@ -14,11 +14,14 @@ interface RoleRegisterPageProps {
 export const RoleRegisterPage: React.FC<RoleRegisterPageProps> = ({ forcedRole }) => {
   const params = useParams<{ role?: string }>();
   const role = (forcedRole || params.role || 'student') as UserRole;
+  const location = useLocation();
+  const locationState = (location.state as { verifiedEmail?: string; verificationToken?: string } | null) || null;
   const navigate = useNavigate();
   const { setAuthSession } = useAppStore();
 
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(locationState?.verifiedEmail || '');
+  const [preVerifiedToken] = useState<string | null>(locationState?.verificationToken || null);
   const [identifier, setIdentifier] = useState('');
   const [school, setSchool] = useState(UNIVERSITY_SCHOOLS[0]);
   const [department, setDepartment] = useState('Computer Science & Engineering');
@@ -31,7 +34,11 @@ export const RoleRegisterPage: React.FC<RoleRegisterPageProps> = ({ forcedRole }
 
   const [step, setStep] = useState<'form' | 'otp'>('form');
   const [otpCode, setOtpCode] = useState('');
-  const [deliveryMessage, setDeliveryMessage] = useState<string | null>(null);
+  const [deliveryMessage, setDeliveryMessage] = useState<string | null>(
+    locationState?.verificationToken
+      ? 'Email verified via Supabase Auth! Fill in your details below to complete account creation.'
+      : null
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -62,6 +69,32 @@ export const RoleRegisterPage: React.FC<RoleRegisterPageProps> = ({ forcedRole }
 
     setLoading(true);
     try {
+      if (preVerifiedToken) {
+        const regRes = await api.register({
+          name: fullName.trim(),
+          email: email.trim(),
+          password,
+          role,
+          department: department.trim(),
+          school: String(school),
+          identifier: identifier.trim(),
+          designation: programOrDesignation.trim() || (role === 'student' ? semester : `${role} Scholar`),
+          research_interests: interests
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean),
+          verification_token: preVerifiedToken,
+        });
+        setAuthSession(regRes.user, regRes.access_token);
+        setSuccess(true);
+        setTimeout(() => navigate(dashboardPath), 600);
+        return;
+      }
+
+      sessionStorage.setItem(
+        'crc_pending_supabase_otp',
+        JSON.stringify({ purpose: 'register', role })
+      );
       const res = await api.requestOtp(email.trim(), 'register', role);
       setDeliveryMessage(
         `${res.message}${res.delivery_note ? ` ${res.delivery_note}` : ''}`
@@ -78,8 +111,9 @@ export const RoleRegisterPage: React.FC<RoleRegisterPageProps> = ({ forcedRole }
     e.preventDefault();
     setError(null);
 
-    if (otpCode.trim().length !== 6) {
-      setError('Enter the 6-digit verification code sent to your email.');
+    const trimmedOtp = otpCode.trim();
+    if (!trimmedOtp || trimmedOtp.length < 6 || trimmedOtp.length > 8) {
+      setError('Enter the 6 to 8 digit Supabase OTP verification code sent to your email.');
       return;
     }
 
@@ -171,10 +205,10 @@ export const RoleRegisterPage: React.FC<RoleRegisterPageProps> = ({ forcedRole }
               <input
                 type="text"
                 inputMode="numeric"
-                maxLength={6}
+                maxLength={8}
                 required
                 value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
                 placeholder="123456"
                 className="w-full pl-10 pr-4 py-2.5 text-sm font-mono tracking-[0.35em] rounded-xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border text-chanakya-text dark:text-white focus:outline-none focus:border-chanakya-blue"
               />

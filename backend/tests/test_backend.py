@@ -676,6 +676,7 @@ def test_real_mail_otp_login_register_and_password_reset():
     assert "otp_enabled" in st.json()
 
     orig_smtp = (
+        settings.OTP_PROVIDER,
         settings.SMTP_HOST,
         settings.SMTP_USER,
         settings.SMTP_PASSWORD,
@@ -691,6 +692,7 @@ def test_real_mail_otp_login_register_and_password_reset():
         sent_messages.append({"recipient": recipient, "otp": otp, "purpose": purpose})
 
     try:
+        settings.OTP_PROVIDER = "smtp"
         settings.SMTP_HOST = "smtp.gmail.com"
         settings.SMTP_USER = "noreply@chanakyauniversity.edu.in"
         settings.SMTP_PASSWORD = "app-password-test"
@@ -886,7 +888,8 @@ def test_real_mail_otp_login_register_and_password_reset():
                 "password": "FinalPassword!99",
             }).status_code == 200
 
-        # 3. Verify Supabase Auth Email OTP fallback path
+        # 3. Verify Supabase Auth Email OTP primary path (including 6-8 digit OTP & callback exchange)
+        settings.OTP_PROVIDER = "supabase_auth"
         settings.SMTP_HOST = ""
         settings.SMTP_USER = ""
         settings.SMTP_PASSWORD = ""
@@ -899,27 +902,59 @@ def test_real_mail_otp_login_register_and_password_reset():
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.text = "{}"
+        mock_resp.json.return_value = {"user": {"email": "researcher@demo.edu"}}
         with patch("app.services.email_otp_service.httpx.post", return_value=mock_resp) as mock_post:
-            assert client.get("/api/v1/auth/otp/status").json()["provider"] == "supabase_auth"
+            status_payload = client.get("/api/v1/auth/otp/status").json()
+            assert status_payload["provider"] == "supabase_auth"
+            assert status_payload["supabase_auth"] is True
             sb_req = client.post("/api/v1/auth/otp/request", json={
                 "email": "researcher@demo.edu",
                 "purpose": "login",
                 "role": "researcher",
+                "redirect_to": "https://chanakya.example/auth/callback",
             })
             assert sb_req.status_code == 200
             assert sb_req.json()["provider"] == "supabase_auth"
 
             sb_ver = client.post("/api/v1/auth/otp/verify", json={
                 "email": "researcher@demo.edu",
-                "otp": "654321",
+                "otp": "65432198",
                 "purpose": "login",
                 "role": "researcher",
             })
             assert sb_ver.status_code == 200
             assert sb_ver.json()["user"]["role"] == "researcher"
             assert mock_post.call_count >= 2
+
+        # 4. Verify Supabase Magic Link callback exchange (/auth/supabase/exchange)
+        mock_user_resp = MagicMock()
+        mock_user_resp.status_code = 200
+        mock_user_resp.json.return_value = {"id": "sb-u-1", "email": "researcher@demo.edu"}
+        with patch("app.services.email_otp_service.httpx.get", return_value=mock_user_resp):
+            ex_login = client.post("/api/v1/auth/supabase/exchange", json={
+                "access_token": "sb-access-token-sample",
+                "purpose": "login",
+                "role": "researcher",
+            })
+            assert ex_login.status_code == 200
+            assert "access_token" in ex_login.json()
+            assert ex_login.json()["user"]["role"] == "researcher"
+
+        mock_new_resp = MagicMock()
+        mock_new_resp.status_code = 200
+        mock_new_resp.json.return_value = {"id": "sb-u-2", "email": "brandnew.scholar@chanakyauniversity.edu.in"}
+        with patch("app.services.email_otp_service.httpx.get", return_value=mock_new_resp):
+            ex_reg = client.post("/api/v1/auth/supabase/exchange", json={
+                "access_token": "sb-new-token",
+                "purpose": "register",
+                "role": "student",
+            })
+            assert ex_reg.status_code == 200
+            assert ex_reg.json()["status"] == "needs_registration"
+            assert "verification_token" in ex_reg.json()
     finally:
         (
+            settings.OTP_PROVIDER,
             settings.SMTP_HOST,
             settings.SMTP_USER,
             settings.SMTP_PASSWORD,
@@ -936,6 +971,58 @@ def test_real_mail_otp_login_register_and_password_reset():
         cache.delete(email_otp_service._otp_key("faculty@demo.edu", "login"))
         cache.delete(email_otp_service._cooldown_key("researcher@demo.edu", "login"))
         cache.delete(email_otp_service._otp_key("researcher@demo.edu", "login"))
+
+
+def test_gemini_agent_rag_integration():
+    from unittest.mock import MagicMock, patch
+    from app.config import settings
+    from rag.research_assistant import ResearchAssistantRAG
+
+    # 1. Verify assistant status endpoint & extraction of Interactions + generateContent payloads
+    st = client.get("/api/v1/assistant/status")
+    assert st.status_code == 200
+    assert "provider" in st.json()
+    assert "gemini_connected" in st.json()
+
+    interactions_sample = {
+        "steps": [
+            {"type": "thought", "signature": "sig"},
+            {"type": "model_output", "content": [{"type": "text", "text": "Grounded insight [1]."}]},
+        ]
+    }
+    assert ResearchAssistantRAG._extract_gemini_text(interactions_sample) == "Grounded insight [1]."
+
+    gen_sample = {
+        "candidates": [{"content": {"parts": [{"text": "Candidate synthesis [1]."}]}}]
+    }
+    assert ResearchAssistantRAG._extract_gemini_text(gen_sample) == "Candidate synthesis [1]."
+
+    # 2. Verify authenticated /assistant/chat uses Gemini Interactions response cleanly when mocked
+    headers = _login_headers("student@demo.edu", role="student")
+    orig_key = settings.GEMINI_API_KEY
+    orig_model = settings.GEMINI_MODEL
+    try:
+        settings.GEMINI_API_KEY = "mock-gemini-key"
+        settings.GEMINI_MODEL = "gemini-3.6-flash"
+        mock_gem_resp = MagicMock()
+        mock_gem_resp.status_code = 200
+        mock_gem_resp.json.return_value = interactions_sample
+
+        with patch("rag.research_assistant.httpx.post", return_value=mock_gem_resp) as mock_gem_post:
+            chat_res = client.post("/api/v1/assistant/chat", json={
+                "question": "How are helicases analyzed in structural biology?"
+            }, headers=headers)
+            assert chat_res.status_code == 200
+            data = chat_res.json()
+            assert data["provider"] == "google_gemini"
+            assert data["model"] == "gemini-3.6-flash"
+            assert "Grounded insight [1]." in data["answer"]
+            assert len(data["citations"]) > 0
+            assert "paper_id" in data["retrieved_passages"][0]
+            assert mock_gem_post.call_count >= 1
+    finally:
+        settings.GEMINI_API_KEY = orig_key
+        settings.GEMINI_MODEL = orig_model
 
 
 

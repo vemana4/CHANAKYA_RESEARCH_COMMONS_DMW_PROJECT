@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime, timezone
 from typing import Literal, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
+from app.config import settings
 from app.core.exceptions import AuthenticationError
 from app.core.permissions import CurrentUser, get_current_user
 from app.core.security import (
@@ -31,11 +32,20 @@ class OTPRequestPayload(BaseModel):
     email: str
     purpose: Literal["login", "register", "reset_password"] = "login"
     role: Optional[str] = None
+    redirect_to: Optional[str] = None
 
 
 class OTPVerifyPayload(BaseModel):
     email: str
     otp: str
+    purpose: Literal["login", "register", "reset_password"] = "login"
+    role: Optional[str] = None
+
+
+class SupabaseExchangePayload(BaseModel):
+    access_token: Optional[str] = None
+    token_hash: Optional[str] = None
+    token_type: Optional[str] = "magiclink"
     purpose: Literal["login", "register", "reset_password"] = "login"
     role: Optional[str] = None
 
@@ -94,9 +104,11 @@ def _issue_session_response(user: dict) -> dict:
 @router.get("/otp/status")
 def get_otp_provider_status():
     """Return active Mail OTP delivery backend without exposing credentials."""
+    provider = email_otp_service.get_active_provider()
     return {
-        "provider": email_otp_service.get_active_provider(),
-        "otp_enabled": email_otp_service.get_active_provider() != "unconfigured",
+        "provider": provider,
+        "otp_enabled": provider != "unconfigured",
+        "supabase_auth": provider == "supabase_auth",
     }
 
 
@@ -124,7 +136,7 @@ def login(req: LoginRequest):
 
 
 @router.post("/otp/request")
-def request_email_otp(req: OTPRequestPayload):
+def request_email_otp(req: OTPRequestPayload, request: Request):
     clean_email = req.email.strip().lower()
     if not clean_email or "@" not in clean_email or "." not in clean_email.split("@")[-1]:
         raise HTTPException(status_code=422, detail="Enter a valid institutional or personal email address.")
@@ -152,7 +164,10 @@ def request_email_otp(req: OTPRequestPayload):
         if not existing:
             raise HTTPException(status_code=404, detail="No registered account found for this email address.")
 
-    result = email_otp_service.request_otp(clean_email, req.purpose)
+    origin = request.headers.get("origin") or settings.FRONTEND_URL or settings.PUBLIC_BASE_URL
+    redirect_to = req.redirect_to or (f"{origin.rstrip('/')}/auth/callback" if origin else None)
+
+    result = email_otp_service.request_otp(clean_email, req.purpose, redirect_to=redirect_to)
     db.record_audit(
         existing["id"] if existing else clean_email,
         f"AUTH_OTP_REQUESTED_{req.purpose.upper()}",
@@ -202,6 +217,72 @@ def verify_email_otp(req: OTPVerifyPayload):
         "reset_token": reset_token,
         "email": clean_email,
     }
+
+
+@router.post("/supabase/exchange")
+def exchange_supabase_auth(req: SupabaseExchangePayload):
+    """Exchange a Supabase Auth Magic Link access_token or token_hash for an institutional portal session."""
+    if req.access_token:
+        sb_user = email_otp_service.verify_supabase_access_token(req.access_token)
+    elif req.token_hash:
+        sb_user = email_otp_service.verify_supabase_token_hash(req.token_hash, req.token_type or "magiclink")
+    else:
+        raise HTTPException(status_code=400, detail="Provide a valid Supabase access_token or token_hash.")
+
+    clean_email = sb_user["email"].strip().lower()
+    existing = db.find_user_by_email(clean_email)
+
+    if req.purpose == "register":
+        target_role = req.role or "student"
+        if target_role == "admin":
+            raise HTTPException(status_code=403, detail="Administrator registration is prohibited.")
+        if existing:
+            existing["email_verified"] = True
+            db.save()
+            db.record_audit(existing["id"], "AUTH_SUPABASE_LOGIN_SUCCESS", "identity.sessions")
+            return _issue_session_response(existing)
+        verification_token = create_action_token(clean_email, "email_verified", role=target_role, expires_minutes=20)
+        return {
+            "status": "needs_registration",
+            "email": clean_email,
+            "role": target_role,
+            "verification_token": verification_token,
+        }
+
+    if req.purpose == "reset_password":
+        if not existing:
+            raise HTTPException(status_code=404, detail="No registered account found for this email address.")
+        reset_token = create_action_token(clean_email, "password_reset", expires_minutes=15)
+        return {
+            "status": "reset_ready",
+            "email": clean_email,
+            "reset_token": reset_token,
+        }
+
+    if not existing:
+        if req.role == "admin":
+            raise HTTPException(status_code=403, detail="No registered administrator account exists for this email.")
+        target_role = req.role or "student"
+        verification_token = create_action_token(clean_email, "email_verified", role=target_role, expires_minutes=20)
+        return {
+            "status": "needs_registration",
+            "email": clean_email,
+            "role": target_role,
+            "verification_token": verification_token,
+        }
+
+    if existing.get("status") == "suspended":
+        raise AuthenticationError("Account suspended by university administrator.")
+    if req.role and existing.get("role") != req.role:
+        raise HTTPException(
+            status_code=403,
+            detail=f"This email is registered under '{existing.get('role')}'. Use the {existing.get('role')} portal.",
+        )
+
+    existing["email_verified"] = True
+    db.save()
+    db.record_audit(existing["id"], "AUTH_SUPABASE_LINK_LOGIN", "identity.sessions")
+    return _issue_session_response(existing)
 
 
 @router.post("/register")

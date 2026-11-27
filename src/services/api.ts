@@ -31,12 +31,16 @@ export interface AssistantResponse {
   message_id: string;
   question: string;
   answer: string;
+  model?: string;
+  provider?: string;
   citations: BackendCitation[];
   retrieved_passages?: Array<{
-    paper_id: string;
+    paper_id?: string;
     passage_id: string;
-    title: string;
-    score: number;
+    paper_title?: string;
+    title?: string;
+    score?: number;
+    relevance_score?: number;
     text: string;
   }>;
 }
@@ -121,10 +125,11 @@ class ApiService {
   }
 
   async getOtpStatus() {
-    return this.request<{ provider: string; otp_enabled: boolean }>('/auth/otp/status');
+    return this.request<{ provider: string; otp_enabled: boolean; supabase_auth?: boolean }>('/auth/otp/status');
   }
 
   async requestOtp(email: string, purpose: 'login' | 'register' | 'reset_password' = 'login', role?: string) {
+    const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined;
     return this.request<{
       status: string;
       provider: string;
@@ -135,7 +140,12 @@ class ApiService {
       delivery_note?: string;
     }>('/auth/otp/request', {
       method: 'POST',
-      body: JSON.stringify({ email, purpose, ...(role ? { role } : {}) }),
+      body: JSON.stringify({
+        email,
+        purpose,
+        ...(role ? { role } : {}),
+        ...(redirectTo ? { redirect_to: redirectTo } : {}),
+      }),
     });
   }
 
@@ -145,6 +155,24 @@ class ApiService {
       body: JSON.stringify({ email, otp, purpose, ...(role ? { role } : {}) }),
     });
     if (purpose === 'login' && data.access_token) {
+      this.setToken(data.access_token);
+      if (data.refresh_token) this.setRefreshToken(data.refresh_token);
+    }
+    return data;
+  }
+
+  async exchangeSupabaseCallback(payload: {
+    access_token?: string;
+    token_hash?: string;
+    token_type?: string;
+    purpose?: 'login' | 'register' | 'reset_password';
+    role?: string;
+  }) {
+    const data = await this.request<any>('/auth/supabase/exchange', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (data.access_token) {
       this.setToken(data.access_token);
       if (data.refresh_token) this.setRefreshToken(data.refresh_token);
     }
@@ -359,7 +387,11 @@ class ApiService {
     return this.request<{ emerging_topics: any[]; anomaly_spikes: any[] }>('/trends');
   }
 
-  // --- F8 Grounded Research Assistant (RAG) ---
+  // --- F8 Grounded Research Assistant (RAG + Gemini AI) ---
+  async getAssistantStatus() {
+    return this.request<{ provider: string; gemini_connected: boolean; model: string }>('/assistant/status');
+  }
+
   async askAssistant(question: string, conversationId?: string): Promise<AssistantResponse> {
     return this.request<AssistantResponse>('/assistant/chat', {
       method: 'POST',

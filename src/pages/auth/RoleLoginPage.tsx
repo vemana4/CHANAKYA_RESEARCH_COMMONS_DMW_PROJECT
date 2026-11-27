@@ -117,6 +117,10 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
 
     setLoading(true);
     try {
+      sessionStorage.setItem(
+        'crc_pending_supabase_otp',
+        JSON.stringify({ purpose: 'login', role })
+      );
       const res = await api.requestOtp(cleanEmail, 'login', role);
       setOtpSent(true);
       setCooldown(res.cooldown_seconds || 30);
@@ -139,8 +143,9 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
       return;
     }
 
-    if (!otpCode || otpCode.trim().length !== 6) {
-      setError('Enter the 6-digit verification code sent to your email.');
+    const trimmedOtp = otpCode.trim();
+    if (!trimmedOtp || trimmedOtp.length < 6 || trimmedOtp.length > 8) {
+      setError('Enter the 6 to 8 digit Supabase OTP code sent to your email.');
       return;
     }
 
@@ -213,7 +218,7 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
           }`}
         >
           <KeyRound className="w-3.5 h-3.5" />
-          <span>Mail OTP Login</span>
+          <span>Supabase OTP Login</span>
         </button>
       </div>
 
@@ -328,7 +333,7 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
               {loading ? (
                 <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
               ) : (
-                <span>Send 6-Digit Mail OTP</span>
+                <span>Send Supabase Mail OTP</span>
               )}
             </button>
           ) : (
@@ -336,7 +341,7 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-semibold text-chanakya-text dark:text-slate-200">
-                    6-Digit Email Verification Code
+                    Supabase Email OTP Code
                   </label>
                   <button
                     type="button"
@@ -352,10 +357,10 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
                   <input
                     type="text"
                     inputMode="numeric"
-                    maxLength={6}
+                    maxLength={8}
                     value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="Enter 6-digit code"
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                    placeholder="Enter 6 to 8 digit code"
                     className="w-full pl-10 pr-4 py-2.5 text-sm font-mono tracking-[0.35em] bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border rounded-xl text-chanakya-text dark:text-white focus:outline-none focus:border-chanakya-blue dark:focus:border-chanakya-gold shadow-xs"
                     required
                   />
@@ -370,7 +375,7 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
                 {loading ? (
                   <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <span>Verify Mail OTP & Sign In</span>
+                  <span>Verify Supabase OTP & Sign In</span>
                 )}
               </button>
             </>

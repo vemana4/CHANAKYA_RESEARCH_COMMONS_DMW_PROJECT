@@ -629,8 +629,8 @@ export function useAppStore() {
     setStorage(STORAGE_KEYS.CONVERSATIONS, globalState.conversations);
     notifyListeners();
 
-    // Asynchronously call FastAPI Grounded RAG backend to enrich answer with neural passages
-    api.askAssistant(content, activeConv.id).then(res => {
+    // Call FastAPI Grounded RAG + Google Gemini backend to enrich answer with neural passages
+    return api.askAssistant(content, activeConv.id).then(res => {
       if (!res || !res.answer) return;
       const citations = res.citations.map((c, idx) => ({
         id: `cit-${c.paper_id}`,
@@ -639,7 +639,10 @@ export function useAppStore() {
         authors: Array.isArray(c.authors) ? c.authors.join(', ') : 'Researcher',
         year: c.year,
         source: c.source,
-        retrievedPassage: res.retrieved_passages?.find(p => p.paper_id === c.paper_id)?.text || 'Indexed in Chanakya Scholarly Library.',
+        retrievedPassage:
+          res.retrieved_passages?.find(p => p.paper_id === c.paper_id)?.text ||
+          res.retrieved_passages?.[idx]?.text ||
+          'Indexed in Chanakya Scholarly Library.',
         url: `https://doi.org/${c.doi}`
       }));
 
@@ -647,7 +650,7 @@ export function useAppStore() {
         id: aiMsgId,
         sender: 'assistant' as const,
         content: res.answer,
-        timestamp: 'Just now',
+        timestamp: res.model && res.provider === 'google_gemini' ? `Gemini (${res.model})` : 'Just now',
         citations
       };
 

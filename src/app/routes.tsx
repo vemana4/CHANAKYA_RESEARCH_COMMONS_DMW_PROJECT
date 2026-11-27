@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAppStore } from '../stores/useAppStore';
 import { UserRole } from '../types';
 
@@ -29,6 +29,7 @@ import {
   UnauthorizedPage, 
   SessionExpiredPage 
 } from '../pages/auth/AuthUtilityPages';
+import { SupabaseCallbackPage } from '../pages/auth/SupabaseCallbackPage';
 
 // Role Dashboards
 import { StudentDashboard } from '../pages/dashboards/StudentDashboard';
@@ -66,6 +67,22 @@ const RequireRole: React.FC<{ allowedRoles: UserRole[]; children: React.ReactEle
 };
 
 export const AppRoutes: React.FC = () => {
+  const location = useLocation();
+  const hasSupabaseCallbackParams =
+    location.pathname !== '/auth/callback' &&
+    (location.hash.includes('access_token=') ||
+      location.search.includes('token_hash=') ||
+      location.hash.includes('error_description='));
+
+  if (hasSupabaseCallbackParams) {
+    return (
+      <Navigate
+        to={`/auth/callback${location.search}${location.hash}`}
+        replace
+      />
+    );
+  }
+
   return (
     <Routes>
       {/* 1. Public Pages (Accessible by everyone) */}
@@ -96,6 +113,7 @@ export const AppRoutes: React.FC = () => {
         
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/auth/callback" element={<SupabaseCallbackPage />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
         <Route path="/session-expired" element={<SessionExpiredPage />} />
         <Route path="/offline" element={<OfflinePage />} />

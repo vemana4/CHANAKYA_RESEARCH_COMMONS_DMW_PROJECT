@@ -1,17 +1,24 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Mail, CheckCircle2, ArrowLeft, ShieldAlert, Clock, RefreshCw, AlertCircle, KeyRound } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore';
 import { api } from '../../services/api';
 
 export const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  const locState = (location.state as { verifiedEmail?: string; resetToken?: string } | null) || null;
+  const [email, setEmail] = useState(locState?.verifiedEmail || '');
+  const [preVerifiedResetToken] = useState<string | null>(locState?.resetToken || null);
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [step, setStep] = useState<'email' | 'verify' | 'done'>('email');
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [step, setStep] = useState<'email' | 'verify' | 'done'>(
+    locState?.resetToken ? 'verify' : 'email'
+  );
+  const [infoMessage, setInfoMessage] = useState<string | null>(
+    locState?.resetToken ? 'Verified via Supabase Auth! Enter your new password below.' : null
+  );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -21,6 +28,10 @@ export const ForgotPasswordPage: React.FC = () => {
     if (!email.trim()) return;
     setLoading(true);
     try {
+      sessionStorage.setItem(
+        'crc_pending_supabase_otp',
+        JSON.stringify({ purpose: 'reset_password' })
+      );
       const res = await api.requestOtp(email.trim(), 'reset_password');
       setInfoMessage(`${res.message}${res.delivery_note ? ` ${res.delivery_note}` : ''}`);
       setStep('verify');
@@ -34,8 +45,9 @@ export const ForgotPasswordPage: React.FC = () => {
   const handleResetWithOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (otp.trim().length !== 6) {
-      setError('Enter the 6-digit verification code sent to your email.');
+    const trimmedOtp = otp.trim();
+    if (!preVerifiedResetToken && (!trimmedOtp || trimmedOtp.length < 6 || trimmedOtp.length > 8)) {
+      setError('Enter the 6 to 8 digit Supabase verification code sent to your email.');
       return;
     }
     if (newPassword.length < 8) {
@@ -49,8 +61,12 @@ export const ForgotPasswordPage: React.FC = () => {
 
     setLoading(true);
     try {
-      const verified = await api.verifyOtp(email.trim(), otp.trim(), 'reset_password');
-      await api.resetPassword(verified.reset_token, newPassword);
+      let tokenToUse = preVerifiedResetToken;
+      if (!tokenToUse) {
+        const verified = await api.verifyOtp(email.trim(), trimmedOtp, 'reset_password');
+        tokenToUse = verified.reset_token;
+      }
+      await api.resetPassword(tokenToUse!, newPassword);
       setStep('done');
       setTimeout(() => navigate('/auth'), 1500);
     } catch (err: any) {
@@ -96,24 +112,26 @@ export const ForgotPasswordPage: React.FC = () => {
             </div>
           )}
 
-          <div>
-            <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
-              6-Digit Email OTP
-            </label>
-            <div className="relative">
-              <KeyRound className="w-4 h-4 absolute left-3.5 top-3 text-chanakya-slate" />
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                required
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="123456"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border font-mono tracking-[0.35em] text-chanakya-text dark:text-white"
-              />
+          {!preVerifiedResetToken && (
+            <div>
+              <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
+                Supabase Email OTP Code
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 absolute left-3.5 top-3 text-chanakya-slate" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
+                  required
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                  placeholder="123456"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border font-mono tracking-[0.35em] text-chanakya-text dark:text-white"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <div>
             <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
