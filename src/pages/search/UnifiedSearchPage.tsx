@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
+import { api } from '../../services/api';
+import { ResearchPaper, UserProfile, CommunityPost } from '../../types';
 import { PaperCard } from '../../components/papers/PaperCard';
 import { PostCard } from '../../components/posts/PostCard';
 import { RoleBadge } from '../../components/common/RoleBadge';
@@ -30,8 +32,8 @@ export const UnifiedSearchPage: React.FC = () => {
 
   const [query, setQuery] = useState(initialQuery);
   const [activeTab, setActiveTab] = useState<'external' | 'library' | 'researchers' | 'discussions'>('external');
-  const [mode, setMode] = useState<'keyword' | 'semantic'>('semantic');
-  
+  const [mode, setMode] = useState<'hybrid' | 'keyword' | 'semantic'>('hybrid');
+
   // Filters
   const [schoolFilter, setSchoolFilter] = useState('All');
   const [sourceFilter, setSourceFilter] = useState('All');
@@ -39,11 +41,114 @@ export const UnifiedSearchPage: React.FC = () => {
   const [sortBy, setSortBy] = useState<'relevance' | 'newest' | 'saved' | 'citations'>('relevance');
   const [showFilters, setShowFilters] = useState(false);
 
+  // Live backend search state
+  const [liveResults, setLiveResults] = useState<{
+    external: ResearchPaper[];
+    library: ResearchPaper[];
+    researchers: UserProfile[];
+    discussions: CommunityPost[];
+  } | null>(null);
+  const [searchMeta, setSearchMeta] = useState<{
+    tookMs?: number;
+    dedupMerged?: number;
+    indexVersion?: string;
+    cachedBy?: string;
+  } | null>(null);
+  const [isSearching, setIsSearching] = useState(false);
+
   useEffect(() => {
     if (initialQuery && initialQuery !== query) {
       setQuery(initialQuery);
     }
   }, [initialQuery]);
+
+  const mapBackendPaper = (p: any): ResearchPaper => ({
+    id: p.id,
+    title: p.title,
+    abstract: p.abstract || '',
+    authors: Array.isArray(p.authors) ? p.authors : ['Scholar'],
+    publicationYear: p.year || 2025,
+    journalOrConference: 'Chanakya University Scholarly Index',
+    source: p.primary_source || 'arXiv',
+    sources: p.sources || [p.primary_source || 'arXiv'],
+    keywords: p.tags || p.keywords || [],
+    citationCount: p.citation_count || 0,
+    savedByCount: p.saved_by_count || 0,
+    isSaved: Boolean(p.is_saved),
+    school: p.school || 'School of Engineering',
+    department: p.department || 'Computer Science & Engineering',
+    primaryTopic: 'Research Discovery',
+    url: p.pdf_url || (p.doi ? `https://doi.org/${p.doi}` : undefined),
+    doi: p.doi,
+    addedDate: '2026-11-22',
+  });
+
+  useEffect(() => {
+    let active = true;
+    setIsSearching(true);
+    const deptArg = schoolFilter !== 'All' ? schoolFilter : undefined;
+    const yearArg = yearFilter !== 'All' ? Number(yearFilter) : undefined;
+
+    api
+      .search(query.trim(), mode, deptArg, yearArg)
+      .then((res) => {
+        if (!active || !res?.results) return;
+        setLiveResults({
+          external: (res.results.external_papers || []).map(mapBackendPaper),
+          library: (res.results.university_library || []).map(mapBackendPaper),
+          researchers: (res.results.members || []).map((m: any) => ({
+            id: m.id,
+            name: m.name || 'Scholar',
+            email: '',
+            role: m.role || 'researcher',
+            school: m.school || 'School of Engineering',
+            department: m.department || 'Computer Science & Engineering',
+            avatar: m.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(m.name || 'CU')}&background=002561&color=fff`,
+            designationOrProgram: m.designation || 'Scholar',
+            bio: `${m.designation || 'Researcher'} · ${m.department || 'Chanakya University'}`,
+            joinedDate: '2026-11-22',
+            researchInterests: m.research_interests || [],
+            publicationCount: m.publications_count || 0,
+            citationCount: 0,
+            followersCount: m.followers_count || 0,
+            followingCount: 0,
+            isVerified: true,
+          })),
+          discussions: (res.results.posts || []).map((post: any) => ({
+            id: post.id,
+            authorId: post.author?.id || 'usr-student-001',
+            authorName: post.author?.name || 'Scholar',
+            authorRole: post.author?.role || 'researcher',
+            authorDept: post.author?.department || 'CSE',
+            school: 'School of Engineering' as const,
+            authorAvatar: '',
+            title: post.title,
+            content: post.content,
+            tags: post.tags || [],
+            upvotes: post.upvotes || 0,
+            comments: [],
+            createdAt: post.created_at || 'Recent',
+            contentType: 'discussion' as const,
+          })),
+        });
+        setSearchMeta({
+          tookMs: res.metadata?.took_ms,
+          dedupMerged: res.metadata?.deduplicated_clusters_merged,
+          indexVersion: res.metadata?.index_version,
+          cachedBy: res.cached_by,
+        });
+      })
+      .catch(() => {
+        if (active) setLiveResults(null);
+      })
+      .finally(() => {
+        if (active) setIsSearching(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [query, mode, schoolFilter, yearFilter]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,30 +160,33 @@ export const UnifiedSearchPage: React.FC = () => {
     setSearchParams({ q: topic });
   };
 
-  // Filtered External Papers (arXiv, OpenAlex, Semantic Scholar, RSS)
+  // Filtered External Papers (Live FastAPI MinHash/PageRank/TF-IDF -> local fallback)
   const filteredExternalPapers = useMemo(() => {
-    return papers.filter((p) => {
-      const matchesQuery = !query || 
-        p.title.toLowerCase().includes(query.toLowerCase()) ||
-        p.abstract.toLowerCase().includes(query.toLowerCase()) ||
-        p.authors.some(a => a.toLowerCase().includes(query.toLowerCase())) ||
-        p.keywords.some(k => k.toLowerCase().includes(query.toLowerCase()));
-
+    const base = liveResults ? liveResults.external : papers;
+    return base.filter((p) => {
+      if (!liveResults) {
+        const matchesQuery = !query || 
+          p.title.toLowerCase().includes(query.toLowerCase()) ||
+          p.abstract.toLowerCase().includes(query.toLowerCase()) ||
+          p.authors.some(a => a.toLowerCase().includes(query.toLowerCase())) ||
+          p.keywords.some(k => k.toLowerCase().includes(query.toLowerCase()));
+        if (!matchesQuery) return false;
+      }
       const matchesSchool = schoolFilter === 'All' || p.school.toLowerCase().includes(schoolFilter.toLowerCase());
       const matchesSource = sourceFilter === 'All' || (p.sources || [p.source]).includes(sourceFilter as any);
       const matchesYear = yearFilter === 'All' || p.publicationYear.toString() === yearFilter;
-
-      return matchesQuery && matchesSchool && matchesSource && matchesYear;
+      return matchesSchool && matchesSource && matchesYear;
     }).sort((a, b) => {
       if (sortBy === 'newest') return b.publicationYear - a.publicationYear;
       if (sortBy === 'citations') return b.citationCount - a.citationCount;
       if (sortBy === 'saved') return b.savedByCount - a.savedByCount;
-      return 0; // relevance
+      return 0;
     });
-  }, [papers, query, schoolFilter, sourceFilter, yearFilter, sortBy]);
+  }, [liveResults, papers, query, schoolFilter, sourceFilter, yearFilter, sortBy]);
 
-  // Filtered University Library Papers (saved or internal repo)
+  // Filtered University Library Papers
   const filteredLibraryPapers = useMemo(() => {
+    if (liveResults) return liveResults.library;
     return papers.filter((p) => {
       const isLibraryItem = p.isSaved || p.source === 'University Repository';
       if (!isLibraryItem) return false;
@@ -89,27 +197,29 @@ export const UnifiedSearchPage: React.FC = () => {
 
       return matchesQuery;
     });
-  }, [papers, query]);
+  }, [liveResults, papers, query]);
 
   // Filtered Researchers
   const filteredResearchers = useMemo(() => {
+    if (liveResults) return liveResults.researchers;
     return members.filter((m) => {
       return !query || 
         m.name.toLowerCase().includes(query.toLowerCase()) ||
         m.department.toLowerCase().includes(query.toLowerCase()) ||
         m.researchInterests.some(i => i.toLowerCase().includes(query.toLowerCase()));
     });
-  }, [members, query]);
+  }, [liveResults, members, query]);
 
   // Filtered Discussions
   const filteredDiscussions = useMemo(() => {
+    if (liveResults) return liveResults.discussions;
     return posts.filter((post) => {
       return !query ||
         post.title.toLowerCase().includes(query.toLowerCase()) ||
         post.content.toLowerCase().includes(query.toLowerCase()) ||
         post.tags.some(t => t.toLowerCase().includes(query.toLowerCase()));
     });
-  }, [posts, query]);
+  }, [liveResults, posts, query]);
 
   const handleResetFilters = () => {
     setSchoolFilter('All');
@@ -181,8 +291,18 @@ export const UnifiedSearchPage: React.FC = () => {
               ))}
             </div>
 
-            {/* Keyword vs Semantic Mode Toggle (F5 Requirement) */}
+            {/* Hybrid / Semantic / Keyword Mode Toggle (F5 Requirement) */}
             <div className="flex items-center gap-1.5 bg-black/20 p-1 rounded-xl border border-white/10 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setMode('hybrid')}
+                className={`px-2.5 py-1 rounded-lg font-medium transition-all flex items-center gap-1 ${
+                  mode === 'hybrid' ? 'bg-chanakya-gold text-chanakya-navy font-bold' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Layers className="w-3 h-3" />
+                <span>Hybrid Fusion</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setMode('semantic')}
@@ -191,7 +311,7 @@ export const UnifiedSearchPage: React.FC = () => {
                 }`}
               >
                 <Sparkles className="w-3 h-3" />
-                <span>Semantic Search</span>
+                <span>TF-IDF Cosine</span>
               </button>
               <button
                 type="button"
@@ -200,7 +320,7 @@ export const UnifiedSearchPage: React.FC = () => {
                   mode === 'keyword' ? 'bg-chanakya-gold text-chanakya-navy font-bold' : 'text-slate-300 hover:text-white'
                 }`}
               >
-                <span>Keyword Exact</span>
+                <span>Keyword BM25</span>
               </button>
             </div>
           </div>
@@ -375,9 +495,14 @@ export const UnifiedSearchPage: React.FC = () => {
         {activeTab === 'external' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between text-xs text-chanakya-slate">
-              <span>Showing <strong>{filteredExternalPapers.length}</strong> external scholarly results for "{query || 'All topics'}"</span>
+              <span>
+                Showing <strong>{filteredExternalPapers.length}</strong> external scholarly results for "{query || 'All topics'}"
+                {isSearching && ' · Querying backend...'}
+              </span>
               <span className="text-[11px] font-mono bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded">
-                Deduplicated & Merged
+                {searchMeta
+                  ? `${searchMeta.tookMs ?? 0}ms · ${searchMeta.dedupMerged ?? 0} Dups Merged · ${searchMeta.indexVersion || 'MinHash+PageRank'}`
+                  : 'MinHash Deduplicated'}
               </span>
             </div>
 

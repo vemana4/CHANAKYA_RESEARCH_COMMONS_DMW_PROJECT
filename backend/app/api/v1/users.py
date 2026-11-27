@@ -100,10 +100,11 @@ def update_profile(req: ProfileUpdateRequest, user: CurrentUser = Depends(get_cu
 
     # Sync to Supabase
     db.mutate_supabase("profiles", {
-        "id": user.id,
+        "user_id": user.id,
         "name": prof.get("name"),
-        "avatar": prof.get("avatar"),
         "department": prof.get("department"),
+        "designation": prof.get("designation"),
+        "research_interests": prof.get("research_interests", []),
         "bio": prof.get("bio")
     })
 
@@ -141,7 +142,7 @@ async def upload_user_avatar(
 
         # Sync to Supabase
         db.mutate_supabase("profiles", {
-            "id": user.id,
+            "user_id": user.id,
             "avatar": avatar_url
         })
 
@@ -175,6 +176,36 @@ def unfollow_member(user_id: str, current_user: CurrentUser = Depends(get_curren
         db.follows[user_id].remove(current_user.id)
         db.save()
     return {"message": "Unfollowed successfully"}
+
+
+class TopicFollowRequest(BaseModel):
+    topic: str
+
+
+@router.post("/me/topics")
+def follow_topic(req: TopicFollowRequest, user: CurrentUser = Depends(get_current_user)):
+    topic = req.topic.strip()
+    if not topic:
+        raise HTTPException(status_code=400, detail="Topic name is required")
+    prof = db.profiles.setdefault(user.id, {"user_id": user.id, "role": user.role})
+    followed = prof.setdefault("followed_topics", [])
+    if topic not in followed:
+        followed.append(topic)
+    interests = prof.setdefault("research_interests", [])
+    if topic not in interests:
+        interests.append(topic)
+    db.save()
+    return {"followed_topics": followed, "research_interests": interests}
+
+
+@router.delete("/me/topics/{topic}")
+def unfollow_topic(topic: str, user: CurrentUser = Depends(get_current_user)):
+    prof = db.profiles.get(user.id, {})
+    followed = prof.get("followed_topics", [])
+    if topic in followed:
+        followed.remove(topic)
+        db.save()
+    return {"followed_topics": followed}
 
 # ==============================================================================
 # ADMINISTRATOR USER CONTROL & DELETION ENDPOINTS

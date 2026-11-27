@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
+import { api } from '../../services/api';
+import { TopicTrend, UniversitySchool } from '../../types';
 import { PaperCard } from '../../components/papers/PaperCard';
 import { 
   TrendingUp, 
@@ -32,11 +34,129 @@ export const TrendsPage: React.FC = () => {
 
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d' | '6mo'>('30d');
   const [selectedSchool, setSelectedSchool] = useState<string>('All');
+  const [liveTrendsRaw, setLiveTrendsRaw] = useState<any[] | null>(null);
+
+  const windowDays = timeRange === '7d' ? 7 : timeRange === '30d' ? 30 : timeRange === '90d' ? 90 : 180;
+
+  useEffect(() => {
+    let active = true;
+    api.getTrends(12, windowDays)
+      .then((rows) => {
+        if (active && Array.isArray(rows) && rows.length > 0) {
+          setLiveTrendsRaw(rows);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [windowDays]);
+
+  const effectiveTrends: TopicTrend[] = useMemo(() => {
+    if (!liveTrendsRaw || liveTrendsRaw.length === 0) {
+      return trends;
+    }
+    return liveTrendsRaw.map((row) => {
+      const existing = trends.find(
+        (t) => t.id === row.id || t.name.toLowerCase() === String(row.topic || '').toLowerCase()
+      );
+      const topicLower = String(row.topic || '').toLowerCase();
+      const matchingPaper = papers.find(
+        (p) =>
+          p.primaryTopic.toLowerCase() === topicLower ||
+          p.keywords.some((k) => k.toLowerCase() === topicLower)
+      );
+      const category: UniversitySchool =
+        existing?.category || matchingPaper?.school || 'School of Engineering';
+      const base = Math.max(1, Number(row.baseline_activity || 2));
+      const curr = Math.max(1, Number(row.weekly_activity || 1));
+      const weeklySeries = existing?.weeklyActivity || [
+        Math.round(base * 0.6),
+        Math.round(base * 0.75),
+        Math.round(base * 0.9),
+        Math.round(base * 1.0),
+        Math.round((base + curr) * 0.55),
+        curr,
+      ];
+      return {
+        id: row.id || topicLower.replace(/\s+/g, '-'),
+        name: row.topic,
+        category,
+        paperCount:
+          row.paper_count !== undefined && row.paper_count !== null
+            ? Number(row.paper_count)
+            : papers.filter(
+                (p) =>
+                  p.primaryTopic.toLowerCase() === topicLower ||
+                  p.keywords.some((k) => k.toLowerCase() === topicLower)
+              ).length,
+        growthPercentage: Math.round(Number(row.growth_percentage || 0)),
+        isSpike: Boolean(row.is_spike),
+        discussionCount: Number(row.unique_researchers ?? existing?.discussionCount ?? 0),
+        weeklyActivity: weeklySeries,
+        monthlyData: existing?.monthlyData || [
+          { month: 'W1', papers: Math.round(base), discussions: 1 },
+          { month: 'W2', papers: Math.round(base * 1.1), discussions: 2 },
+          { month: 'W3', papers: Math.round(curr * 0.8), discussions: 2 },
+          { month: 'W4', papers: Math.round(curr), discussions: Number(row.unique_researchers || 3) },
+        ],
+        description:
+          existing?.description ||
+          `DuckDB sliding-window momentum tracker (${row.status || 'Active'} · Z-score ${row.z_score ?? 0}).`,
+        keyResearchers: existing?.keyResearchers || [],
+      };
+    });
+  }, [liveTrendsRaw, trends, papers]);
+
+  const schoolMomentum = useMemo(() => {
+    const schools: UniversitySchool[] = [
+      'School of Engineering',
+      'School of Biosciences',
+      'School of Mathematics and Natural Sciences',
+      'School of Arts, Humanities and Social Sciences',
+      'School of Management Sciences',
+    ];
+    if (!papers || papers.length === 0) {
+      return [
+        { school: 'School of Engineering', velocity: 88, highlight: 'AI, Systems & Privacy Activity' },
+        { school: 'School of Biosciences', velocity: 74, highlight: 'Bioinformatics & Genomics' },
+        { school: 'School of Mathematics and Natural Sciences', velocity: 62, highlight: 'Quantum & Applied Math' },
+        { school: 'School of Arts, Humanities and Social Sciences', velocity: 58, highlight: 'Indian Knowledge Systems' },
+        { school: 'School of Management Sciences', velocity: 41, highlight: 'Agro-Econometrics & Policy' },
+      ];
+    }
+    const counts = schools.map((school) => {
+      const sp = papers.filter((p) => p.school === school);
+      const saves = sp.reduce((acc, p) => acc + (p.savedByCount || 0), 0);
+      const topicFreq: Record<string, number> = {};
+      sp.forEach((p) => {
+        if (p.primaryTopic) topicFreq[p.primaryTopic] = (topicFreq[p.primaryTopic] || 0) + 1;
+      });
+      const topTopics = Object.entries(topicFreq)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 2)
+        .map(([k]) => k)
+        .join(' & ');
+      return {
+        school,
+        rawScore: sp.length * 2 + saves,
+        highlight: topTopics ? `${sp.length} papers · ${topTopics}` : `${sp.length} institutional papers`,
+      };
+    });
+    const maxRaw = Math.max(1, ...counts.map((c) => c.rawScore));
+    return counts
+      .sort((a, b) => b.rawScore - a.rawScore)
+      .map((c) => ({
+        school: c.school,
+        velocity: Math.max(15, Math.min(98, Math.round((c.rawScore / maxRaw) * 95))),
+        highlight: c.highlight,
+      }));
+  }, [papers]);
 
   // If a topic parameter is passed, show its deep-dive view
-  const activeTrend = topic ? trends.find(t => t.id === topic || t.name.toLowerCase().includes(topic.toLowerCase())) : null;
+  const activeTrend = topic ? effectiveTrends.find(t => t.id === topic || t.name.toLowerCase().includes(topic.toLowerCase())) : null;
 
-  const filteredTrends = trends.filter(t => {
+  const filteredTrends = effectiveTrends.filter(t => {
     return selectedSchool === 'All' || t.category.includes(selectedSchool);
   });
 
@@ -208,13 +328,7 @@ export const TrendsPage: React.FC = () => {
               Cross-School Growth Velocities ({timeRange})
             </h3>
             <div className="space-y-3">
-              {[
-                { school: 'School of Engineering', velocity: 88, highlight: 'High GNN and Privacy Activity' },
-                { school: 'School of Biosciences', velocity: 74, highlight: 'CRISPR & Protein Structure Screening' },
-                { school: 'School of Mathematics & Natural Sciences', velocity: 62, highlight: 'Quantum Topology & High Performance' },
-                { school: 'School of Arts, Humanities & Social Sciences', velocity: 58, highlight: 'Digital Sanskrit Knowledge Graphs' },
-                { school: 'School of Management Sciences', velocity: 41, highlight: 'Rural Agro-Econometric Modeling' },
-              ].map((item) => (
+              {schoolMomentum.map((item) => (
                 <div key={item.school} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-chanakya-navy dark:text-white">{item.school}</span>

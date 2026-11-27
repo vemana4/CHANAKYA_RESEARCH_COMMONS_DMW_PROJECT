@@ -66,3 +66,51 @@ def create_collection(req: CreateCollectionRequest, user: CurrentUser = Depends(
     db.collections[col_id] = new_col
     db.save()
     return new_col
+
+
+class UpdateNotesRequest(BaseModel):
+    notes: str
+
+
+@router.post("/collections/{col_id}/papers")
+def add_paper_to_collection(col_id: str, req: AddToCollectionRequest, user: CurrentUser = Depends(get_current_user)):
+    col = db.collections.get(col_id)
+    if not col:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    if col.get("owner_id") != user.id and user.role != "admin":
+        raise HTTPException(status_code=403, detail="Unauthorized collection modification")
+    if req.paper_id not in db.papers:
+        raise HTTPException(status_code=404, detail="Paper not found")
+
+    paper_list = col.setdefault("papers", [])
+    if req.paper_id not in paper_list:
+        paper_list.append(req.paper_id)
+        col["papers_count"] = len(paper_list)
+        db.save()
+    return {"status": "added", "collection": col}
+
+
+@router.delete("/collections/{col_id}/papers/{paper_id}")
+def remove_paper_from_collection(col_id: str, paper_id: str, user: CurrentUser = Depends(get_current_user)):
+    col = db.collections.get(col_id)
+    if not col:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    if col.get("owner_id") != user.id and user.role != "admin":
+        raise HTTPException(status_code=403, detail="Unauthorized collection modification")
+    paper_list = col.setdefault("papers", [])
+    if paper_id in paper_list:
+        paper_list.remove(paper_id)
+        col["papers_count"] = len(paper_list)
+        db.save()
+    return {"status": "removed", "collection": col}
+
+
+@router.patch("/papers/{paper_id}/notes")
+def update_paper_notes(paper_id: str, req: UpdateNotesRequest, user: CurrentUser = Depends(get_current_user)):
+    if paper_id not in db.papers:
+        raise HTTPException(status_code=404, detail="Paper not found")
+    save_key = f"{user.id}_{paper_id}"
+    save_rec = db.saves.setdefault(save_key, {"user_id": user.id, "paper_id": paper_id})
+    save_rec["notes"] = req.notes
+    db.save()
+    return {"status": "saved", "paper_id": paper_id, "notes": req.notes}

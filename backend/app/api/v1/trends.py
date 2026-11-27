@@ -15,14 +15,14 @@ class FlagReviewRequest(BaseModel):
     notes: Optional[str] = ""
 
 @router.get("")
-def get_trending_topics(limit: int = 10):
-    cache_key = f"crc:trends:topics:{limit}"
+def get_trending_topics(limit: int = 10, window_days: int = 30):
+    cache_key = f"crc:trends:topics:{limit}:{window_days}"
     cached = cache.get(cache_key)
     if cached:
         return cached
 
-    trends = detector.get_trending_topics(limit=limit)
-    cache.set(cache_key, trends, ttl_seconds=300)
+    trends = detector.get_trending_topics(limit=limit, window_days=window_days)
+    cache.set(cache_key, trends, ttl_seconds=120)
     return trends
 
 @router.get("/admin/flags")

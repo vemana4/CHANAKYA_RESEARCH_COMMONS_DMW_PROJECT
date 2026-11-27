@@ -11,6 +11,15 @@ services:
     environment:
       - ENVIRONMENT=production
       - DUCKDB_PATH=/app/data/warehouse.duckdb
+      - DATA_DIR=/app/data
+      - BRONZE_DIR=/app/data/lakehouse/bronze
+      - SILVER_DIR=/app/data/lakehouse/silver
+      - GOLD_DIR=/app/data/lakehouse/gold
+      - OTP_PROVIDER=${OTP_PROVIDER:-console}
+      - SUPABASE_URL=${SUPABASE_URL:-}
+      - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.6-flash}
       - DATABASE_URL=postgresql://chanakya_user:chanakya_secret@postgres:5432/chanakya_commons
       - REDIS_URL=redis://redis:6379/0
       - MINIO_ENDPOINT=minio:9000
@@ -53,6 +62,21 @@ services:
       - MINIO_ROOT_PASSWORD=chanakya_minio_secret
     volumes:
       - minio-data:/data
+
+  frontend:
+    image: node:20-alpine
+    container_name: chanakya-frontend
+    profiles: ["full"]
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0 --port 5173"
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000/api/v1
+    depends_on:
+      - backend
 
 volumes:
   backend-data:

@@ -95,18 +95,31 @@ class WarehouseEngine:
     def sync_from_repository(self, db_repo):
         """Synchronize operational entities into analytical dimension tables."""
         departments = [
-            (1, "school-math-sci", "School of Mathematics and Natural Sciences", "Physics, Mathematics & Chemistry"),
-            (2, "school-bio", "School of Biosciences", "Structural Biology, Bioinformatics & Microbiology"),
-            (3, "school-eng", "School of Engineering", "Computer Science & Engineering"),
-            (4, "school-mgmt", "School of Management Sciences", "Management, Commerce & Economics"),
-            (5, "school-law", "School of Law, Governance and Public Policy", "Law, Public Policy & International Relations"),
-            (6, "school-hss", "School of Arts, Humanities and Social Sciences", "Humanities, Social Sciences & Indian Knowledge Systems"),
+            (1, "dept-cse", "Computer Science & Engineering", "School of Engineering"),
+            (2, "dept-bio", "Bioinformatics & Biosciences", "School of Biosciences"),
+            (3, "dept-hss", "Public Policy, Governance & Law", "School of Law, Governance and Public Policy"),
+            (4, "dept-iks", "Vedic Epistemology & Sanskrit NLP", "School of Arts, Humanities and Social Sciences"),
+            (5, "dept-mgmt", "Economics & Management Sciences", "School of Management Sciences"),
+            (6, "dept-arts", "Mathematics & Natural Sciences", "School of Mathematics and Natural Sciences"),
         ]
         self.conn.execute("DELETE FROM dim_department;")
         self.conn.executemany(
             "INSERT INTO dim_department VALUES (?, ?, ?, ?)",
-            [(d[0], d[1], d[3], d[2]) for d in departments],
+            [(d[0], d[1], d[2], d[3]) for d in departments],
         )
+
+        self.conn.execute("DELETE FROM dim_topic;")
+        topic_catalog = [
+            (1, "Graph Neural Networks", "Computer Science"),
+            (2, "Quantum ML", "Mathematics & Physics"),
+            (3, "CRISPR-Cas9 Therapeutics", "Biosciences"),
+            (4, "Vedic Epistemology & NLP", "Humanities & IKS"),
+            (5, "Post-Quantum Cryptography", "Cybersecurity"),
+            (6, "Financial Econometrics", "Management Sciences"),
+            (7, "Public Health Governance", "Law & Public Policy"),
+            (8, "Multimodal Transformers", "Artificial Intelligence"),
+        ]
+        self.conn.executemany("INSERT INTO dim_topic VALUES (?, ?, ?)", topic_catalog)
 
         self.conn.execute("DELETE FROM dim_user;")
         user_rows = []
@@ -202,16 +215,110 @@ class WarehouseEngine:
         self.ensure_populated()
         query = """
             SELECT
-                department_id,
+                f.department_id,
+                COALESCE(d.name, f.department_id) as department_name,
+                COALESCE(d.school, 'Chanakya University') as school,
                 COUNT(*) as total_events,
-                COUNT(DISTINCT user_id) as active_members,
-                SUM(CASE WHEN event_type = 'paper_save' THEN 1 ELSE 0 END) as saves_count,
-                SUM(CASE WHEN event_type = 'post_created' THEN 1 ELSE 0 END) as posts_count
-            FROM fact_research_activity
-            GROUP BY department_id
+                COUNT(DISTINCT f.user_id) as active_members,
+                SUM(CASE WHEN f.event_type = 'paper_save' THEN 1 ELSE 0 END) as saves_count,
+                SUM(CASE WHEN f.event_type = 'post_created' THEN 1 ELSE 0 END) as posts_count
+            FROM fact_research_activity f
+            LEFT JOIN dim_department d ON f.department_id = d.department_id
+            GROUP BY f.department_id, d.name, d.school
             ORDER BY total_events DESC;
         """
         return self._query_dicts(query)
+
+    def get_sliding_window_topic_trends(self, window_days: int = 30) -> List[Dict[str, Any]]:
+        """Compute current vs preceding sliding-window activity per topic from fact_research_activity."""
+        self.ensure_populated()
+        days = max(1, min(int(window_days), 180))
+        query = f"""
+            WITH windowed AS (
+                SELECT
+                    topic_name,
+                    SUM(CASE WHEN event_timestamp >= NOW() - INTERVAL '{days} DAY' THEN 1 ELSE 0 END) as current_count,
+                    SUM(CASE WHEN event_timestamp < NOW() - INTERVAL '{days} DAY'
+                              AND event_timestamp >= NOW() - INTERVAL '{days * 2} DAY' THEN 1 ELSE 0 END) as prev_count,
+                    COUNT(DISTINCT user_id) as unique_researchers,
+                    COUNT(DISTINCT department_id) as department_reach
+                FROM fact_research_activity
+                WHERE topic_name IS NOT NULL AND topic_name != ''
+                GROUP BY topic_name
+            )
+            SELECT topic_name, current_count, prev_count, unique_researchers, department_reach
+            FROM windowed
+            ORDER BY current_count DESC, prev_count DESC;
+        """
+        return self._query_dicts(query)
+
+    def get_analytics_drilldown(
+        self,
+        department_id: Optional[str] = None,
+        topic_name: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Interactive OLAP drill-down: University -> Department -> Topic -> Member."""
+        self.ensure_populated()
+        if department_id and topic_name:
+            rows = self.conn.execute(
+                """
+                SELECT
+                    f.user_id,
+                    COALESCE(u.name, f.user_id) as member_name,
+                    COALESCE(u.role, 'member') as role,
+                    COUNT(*) as interactions,
+                    SUM(CASE WHEN f.event_type = 'paper_save' THEN 1 ELSE 0 END) as saves,
+                    SUM(CASE WHEN f.event_type = 'post_created' THEN 1 ELSE 0 END) as posts
+                FROM fact_research_activity f
+                LEFT JOIN dim_user u ON f.user_id = u.user_id
+                WHERE f.department_id = ? AND f.topic_name = ?
+                GROUP BY f.user_id, u.name, u.role
+                ORDER BY interactions DESC
+                LIMIT 20;
+                """,
+                [department_id, topic_name],
+            ).fetchall()
+            return {
+                "level": "member",
+                "department_id": department_id,
+                "topic_name": topic_name,
+                "items": [
+                    {
+                        "user_id": r[0],
+                        "name": r[1],
+                        "role": r[2],
+                        "interactions": int(r[3]),
+                        "saves": int(r[4]),
+                        "posts": int(r[5]),
+                    }
+                    for r in rows
+                ],
+            }
+
+        if department_id:
+            rows = self.conn.execute(
+                """
+                SELECT
+                    topic_name,
+                    COUNT(*) as interactions,
+                    COUNT(DISTINCT user_id) as researchers
+                FROM fact_research_activity
+                WHERE department_id = ? AND topic_name != ''
+                GROUP BY topic_name
+                ORDER BY interactions DESC;
+                """,
+                [department_id],
+            ).fetchall()
+            return {
+                "level": "topic",
+                "department_id": department_id,
+                "items": [
+                    {"topic_name": r[0], "interactions": int(r[1]), "researchers": int(r[2])}
+                    for r in rows
+                ],
+            }
+
+        return {"level": "department", "items": self.get_department_rankings()}
 
     def get_top_topics_mart(self, limit: int = 10) -> List[Dict[str, Any]]:
         self.ensure_populated()

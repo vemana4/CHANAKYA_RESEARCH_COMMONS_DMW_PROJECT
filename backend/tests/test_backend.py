@@ -1037,6 +1037,144 @@ def test_gemini_agent_rag_integration():
         settings.GEMINI_MODEL = orig_model
 
 
+def test_v2_warehouse_star_join_and_olap_drilldown():
+    headers = _login_headers("admin@demo.edu", role="admin")
+
+    # Star Join department rankings must resolve dim_department labels (not raw keys)
+    dept_res = client.get("/api/v1/admin/analytics/departments", headers=headers)
+    assert dept_res.status_code == 200
+    depts = dept_res.json()
+    assert len(depts) >= 4
+    cse = next((d for d in depts if d.get("department_id") == "dept-cse"), None)
+    assert cse is not None
+    assert cse["department_name"] == "Computer Science & Engineering"
+    assert cse["total_events"] > 0
+    assert cse["saves_count"] > 0
+
+    # Level 1 Drilldown -> Departments
+    l1 = client.get("/api/v1/admin/analytics/drilldown", headers=headers)
+    assert l1.status_code == 200
+    assert l1.json()["level"] == "department"
+    assert len(l1.json()["items"]) >= 4
+
+    # Level 2 Drilldown -> Topics in dept-cse
+    l2 = client.get("/api/v1/admin/analytics/drilldown?department_id=dept-cse", headers=headers)
+    assert l2.status_code == 200
+    assert l2.json()["level"] == "topic"
+    assert len(l2.json()["items"]) > 0
+    first_topic = l2.json()["items"][0]["topic_name"]
+
+    # Level 3 Drilldown -> Members for topic
+    l3 = client.get(
+        f"/api/v1/admin/analytics/drilldown?department_id=dept-cse&topic_name={first_topic}",
+        headers=headers,
+    )
+    assert l3.status_code == 200
+    assert l3.json()["level"] == "member"
+    assert len(l3.json()["items"]) > 0
+
+
+def test_v2_library_notes_topics_and_personalized_feed():
+    headers = _login_headers("student@demo.edu", role="student")
+    sample_pid = next(iter(db.papers.keys()))
+    uid = "usr-student-001"
+    save_key = f"{uid}_{sample_pid}"
+    prev_save = dict(db.saves.get(save_key)) if save_key in db.saves else None
+
+    try:
+        # Persist private notes via /library/papers/{paper_id}/notes
+        note_res = client.patch(
+            f"/api/v1/library/papers/{sample_pid}/notes",
+            json={"notes": "Methodology verification note for integration test."},
+            headers=headers,
+        )
+        assert note_res.status_code == 200
+        assert note_res.json()["notes"] == "Methodology verification note for integration test."
+
+        # Collection item add & remove workflow
+        col_res = client.post(
+            "/api/v1/library/collections",
+            json={"name": "Pytest Temp Collection", "description": "Temp validation collection"},
+            headers=headers,
+        )
+        assert col_res.status_code == 200
+        col_id = col_res.json()["id"]
+
+        add_col = client.post(
+            f"/api/v1/library/collections/{col_id}/papers",
+            json={"paper_id": sample_pid},
+            headers=headers,
+        )
+        assert add_col.status_code == 200
+        assert sample_pid in add_col.json()["collection"]["papers"]
+
+        rem_col = client.delete(
+            f"/api/v1/library/collections/{col_id}/papers/{sample_pid}",
+            headers=headers,
+        )
+        assert rem_col.status_code == 200
+        db.collections.pop(col_id, None)
+
+        # Followed topic add/remove + personalized feed
+        t_add = client.post("/api/v1/users/me/topics", json={"topic": "Graph Neural Networks"}, headers=headers)
+        assert t_add.status_code == 200
+        assert "Graph Neural Networks" in t_add.json()["followed_topics"]
+
+        feed_res = client.get("/api/v1/posts?feed=personalized", headers=headers)
+        assert feed_res.status_code == 200
+        assert isinstance(feed_res.json(), list)
+        assert len(feed_res.json()) > 0
+
+        t_del = client.delete("/api/v1/users/me/topics/Graph Neural Networks", headers=headers)
+        assert t_del.status_code == 200
+    finally:
+        if prev_save is None:
+            db.saves.pop(save_key, None)
+        else:
+            db.saves[save_key] = prev_save
+        db.save()
+
+
+def test_v2_search_minhash_dedup_and_association_rules():
+    headers = _login_headers("student@demo.edu", role="student")
+    s_res = client.post("/api/v1/search", json={"query": "Quantum Kernel Genomic", "mode": "hybrid"}, headers=headers)
+    assert s_res.status_code == 200
+    body = s_res.json()
+    meta = body["metadata"]
+    assert meta["index_version"] == "v2.0-minhash-pagerank-tfidf"
+    assert meta["deduplicated_clusters_merged"] >= 1
+
+    # Check university_library contains Faculty DOI papers
+    lib_res = client.post("/api/v1/search", json={"query": "DExH DNA helicase", "mode": "hybrid"}, headers=headers)
+    assert lib_res.status_code == 200
+    lib_ids = [p["id"] for p in lib_res.json()["results"]["university_library"]]
+    assert "pub-subramanya-nature-1996" in lib_ids
+
+    # Check non-empty Association Rules with lift & confidence
+    from collections import Counter
+    top_pid = Counter(s["paper_id"] for s in db.saves.values() if s.get("paper_id")).most_common(1)[0][0]
+    assoc_res = client.get(f"/api/v1/recommendations/papers/{top_pid}/also-saved?limit=5", headers=headers)
+    assert assoc_res.status_code == 200
+    rules = assoc_res.json()
+    assert len(rules) > 0
+    assert "lift_score" in rules[0]
+    assert "confidence_score" in rules[0]
+
+
+def test_v2_silver_parquet_lakehouse_integrity():
+    import os
+    import duckdb
+    from app.config import settings
+
+    silver_path = os.path.join(settings.SILVER_DIR, "papers_silver.parquet")
+    assert os.path.exists(silver_path), "Silver Parquet artifact must exist"
+    row_count = duckdb.connect(":memory:").execute(
+        f"SELECT COUNT(*) FROM read_parquet('{silver_path}')"
+    ).fetchone()[0]
+    assert row_count >= 500
+
+
+
 
 
 

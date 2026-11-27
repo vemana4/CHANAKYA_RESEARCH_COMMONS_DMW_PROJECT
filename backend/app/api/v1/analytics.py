@@ -34,6 +34,17 @@ def get_top_topics(user: CurrentUser = Depends(require_role(["admin"]))):
 def get_collaboration_matrix(user: CurrentUser = Depends(require_role(["admin"]))):
     return warehouse.get_cross_department_collaboration_matrix()
 
+@router.get("/drilldown")
+def get_analytics_drilldown(
+    department_id: str = "",
+    topic_name: str = "",
+    user: CurrentUser = Depends(require_role(["admin"])),
+):
+    return warehouse.get_analytics_drilldown(
+        department_id=department_id or None,
+        topic_name=topic_name or None,
+    )
+
 @router.get("/export")
 def export_analytics_csv(user: CurrentUser = Depends(require_role(["admin"]))):
     csv_data = warehouse.export_analytics_csv()

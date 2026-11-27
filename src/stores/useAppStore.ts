@@ -279,9 +279,11 @@ export function useAppStore() {
   };
 
   const toggleSavePaper = (paperId: string) => {
+    let nextSaved = false;
     globalState.papers = globalState.papers.map((paper) => {
       if (paper.id === paperId) {
         const isSaved = !paper.isSaved;
+        nextSaved = isSaved;
         return {
           ...paper,
           isSaved,
@@ -292,14 +294,33 @@ export function useAppStore() {
     });
     setStorage(STORAGE_KEYS.PAPERS, globalState.papers);
     notifyListeners();
+
+    if (api.getToken()) {
+      const req = nextSaved ? api.savePaper(paperId) : api.unsavePaper(paperId);
+      req
+        .then((res: any) => {
+          if (typeof res?.saved_by_count === 'number') {
+            globalState.papers = globalState.papers.map((p) =>
+              p.id === paperId ? { ...p, savedByCount: res.saved_by_count } : p
+            );
+            setStorage(STORAGE_KEYS.PAPERS, globalState.papers);
+            notifyListeners();
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const updatePaperNotes = (paperId: string, notes: string) => {
-    globalState.papers = globalState.papers.map((p) => 
+    globalState.papers = globalState.papers.map((p) =>
       p.id === paperId ? { ...p, notes } : p
     );
     setStorage(STORAGE_KEYS.PAPERS, globalState.papers);
     notifyListeners();
+
+    if (api.getToken()) {
+      api.savePaperNotes(paperId, notes).catch(() => {});
+    }
   };
 
   const addPaper = (paper: Omit<ResearchPaper, 'id' | 'savedByCount' | 'addedDate'>) => {
@@ -534,6 +555,10 @@ export function useAppStore() {
     });
     setStorage(STORAGE_KEYS.COLLECTIONS, globalState.collections);
     notifyListeners();
+
+    if (api.getToken()) {
+      api.addPaperToCollection(collectionId, paperId).catch(() => {});
+    }
   };
 
   const removePaperFromCollection = (collectionId: string, paperId: string) => {
@@ -545,6 +570,10 @@ export function useAppStore() {
     });
     setStorage(STORAGE_KEYS.COLLECTIONS, globalState.collections);
     notifyListeners();
+
+    if (api.getToken()) {
+      api.removePaperFromCollection(collectionId, paperId).catch(() => {});
+    }
   };
 
   // Assistant actions
@@ -704,11 +733,15 @@ export function useAppStore() {
   };
 
   const updateFlaggedStatus = (flagId: string, status: 'reviewed' | 'dismissed') => {
-    globalState.flaggedItems = globalState.flaggedItems.map(f => 
+    globalState.flaggedItems = globalState.flaggedItems.map(f =>
       f.id === flagId ? { ...f, status } : f
     );
     setStorage(STORAGE_KEYS.FLAGGED_ITEMS, globalState.flaggedItems);
     notifyListeners();
+
+    if (api.getToken()) {
+      api.reviewModerationFlag(flagId, status === 'reviewed' ? 'APPROVE' : 'DISMISS').catch(() => {});
+    }
   };
 
   const updateCurrentUserProfile = (updates: Partial<UserProfile>) => {

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Form
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel
 from datetime import datetime, timezone
@@ -6,6 +6,7 @@ import uuid
 from app.infrastructure.database.repository import db
 from app.infrastructure.storage.r2_storage import r2_storage
 from app.core.permissions import get_current_user, CurrentUser
+from app.core.security import decode_token
 
 router = APIRouter(prefix="/posts", tags=["Discussions & Community"])
 
@@ -61,11 +62,58 @@ async def upload_post_image(
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.get("")
-def list_posts(tag: Optional[str] = Query(None), limit: int = 40):
+def list_posts(
+    request: Request,
+    tag: Optional[str] = Query(None),
+    feed: Optional[str] = Query("latest"),
+    limit: int = 40,
+):
+    """List community discussions with support for personalized For-You / Following ranking."""
     posts = list(db.posts.values())
     if tag:
         posts = [p for p in posts if tag in p.get("tags", [])]
-    posts.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+
+    # Identify caller optionally for personalized feed ranking
+    viewer_id: Optional[str] = None
+    auth_hdr = request.headers.get("authorization", "")
+    if auth_hdr.startswith("Bearer "):
+        try:
+            viewer_id = decode_token(auth_hdr.split(" ", 1)[1]).get("sub")
+        except Exception:
+            viewer_id = None
+
+    if feed == "popular":
+        posts.sort(key=lambda x: int(x.get("upvotes", 0) or 0), reverse=True)
+    elif feed in ("personalized", "following") and viewer_id:
+        followed_users = {
+            target_uid
+            for target_uid, followers in db.follows.items()
+            if viewer_id in followers
+        }
+        prof = db.profiles.get(viewer_id, {})
+        viewer_topics = {
+            t.lower()
+            for t in (list(prof.get("research_interests") or []) + list(prof.get("followed_topics") or []))
+        }
+        if feed == "following":
+            posts = [
+                p
+                for p in posts
+                if ((p.get("author") or {}).get("id") in followed_users or p.get("author_id") in followed_users)
+            ]
+
+        def _personal_score(post: Dict[str, Any]) -> tuple:
+            author_id = (post.get("author") or {}).get("id") or post.get("author_id")
+            from_followed = 3.0 if author_id in followed_users else 0.0
+            tags_lower = " ".join(post.get("tags") or []).lower() + " " + (post.get("title") or "").lower()
+            topic_hits = sum(1.5 for t in viewer_topics if t in tags_lower)
+            votes = min(5.0, int(post.get("upvotes", 0) or 0) * 0.1)
+            return (from_followed + topic_hits + votes, post.get("created_at", ""))
+
+        posts.sort(key=_personal_score, reverse=True)
+    else:
+        posts.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+
     return posts[:limit]
 
 @router.post("")

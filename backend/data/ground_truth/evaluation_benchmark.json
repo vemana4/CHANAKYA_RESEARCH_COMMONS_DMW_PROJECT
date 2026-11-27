@@ -1,0 +1,834 @@
+{
+  "generated_at": "2026-11-27T13:03:27.028489+00:00",
+  "corpus_size": 514,
+  "search_queries": [
+    {
+      "id": "q-helicase",
+      "query": "crystal structure DNA helicase PcrA",
+      "relevant": [
+        "pub-subramanya-nature-1996",
+        "pub-subramanya-cell-1999"
+      ]
+    },
+    {
+      "id": "q-tb-iron",
+      "query": "Mycobacterium tuberculosis iron stress",
+      "relevant": [
+        "pub-kurthkoti-mbio-2017",
+        "pub-subramanya-jmb-2001"
+      ]
+    },
+    {
+      "id": "q-rankings",
+      "query": "global university rankings sticky objects",
+      "relevant": [
+        "pub-singai-compedu-2022",
+        "paper-synth-0284",
+        "paper-synth-0048",
+        "paper-synth-0347"
+      ]
+    },
+    {
+      "id": "q-tdl",
+      "query": "defect partition function commutant pairs",
+      "relevant": [
+        "pub-jatkar-mpla-2022"
+      ]
+    },
+    {
+      "id": "q-sanskrit-syn",
+      "query": "sanskrit ontology conceptual graph",
+      "relevant": [
+        "paper-synth-0284",
+        "paper-synth-0257",
+        "paper-synth-0143",
+        "paper-synth-0437",
+        "paper-synth-0289",
+        "paper-synth-0290",
+        "paper-synth-0063",
+        "paper-synth-0133"
+      ]
+    },
+    {
+      "id": "q-rag",
+      "query": "retrieval augmented generation llm grounding",
+      "relevant": [
+        "paper-synth-0437",
+        "paper-synth-0387",
+        "paper-synth-0067",
+        "paper-synth-0442",
+        "paper-synth-0448",
+        "paper-synth-0054",
+        "paper-synth-0233",
+        "paper-synth-0475"
+      ]
+    },
+    {
+      "id": "q-privacy-syn",
+      "query": "federated privacy biomedical hospitals",
+      "relevant": [
+        "paper-synth-0279",
+        "paper-synth-0494",
+        "paper-synth-0145",
+        "paper-synth-0388",
+        "paper-synth-0005",
+        "paper-synth-0374",
+        "paper-synth-0485",
+        "paper-synth-0002"
+      ]
+    },
+    {
+      "id": "q-crispr",
+      "query": "crispr gene editing therapeutics",
+      "relevant": [
+        "paper-synth-0442",
+        "paper-synth-0177",
+        "paper-synth-0452",
+        "paper-synth-0003",
+        "paper-synth-0098",
+        "paper-synth-0032",
+        "paper-synth-0347",
+        "paper-synth-0024"
+      ]
+    },
+    {
+      "id": "q-quantum",
+      "query": "quantum machine learning kernel classification",
+      "relevant": [
+        "paper-synth-0032",
+        "paper-synth-0024",
+        "paper-synth-0145",
+        "paper-synth-0490",
+        "paper-synth-0442",
+        "paper-synth-0101",
+        "paper-synth-0374",
+        "paper-synth-0146"
+      ]
+    },
+    {
+      "id": "q-urban",
+      "query": "sustainable urban modeling climate",
+      "relevant": [
+        "paper-synth-0041",
+        "paper-synth-0482",
+        "paper-synth-0038",
+        "paper-synth-0191",
+        "paper-synth-0274",
+        "paper-synth-0001",
+        "paper-synth-0107",
+        "paper-synth-0434"
+      ]
+    }
+  ],
+  "duplicate_benchmark": {
+    "records": [
+      {
+        "id": "dup-bench-01a",
+        "title": "Crystal structure of a DExH box DNA helicase",
+        "abstract": "arXiv Preprint: crystal structure DExH helicase",
+        "doi": "10.1038/384379a0",
+        "primary_source": "arXiv",
+        "sources": [
+          "arXiv"
+        ],
+        "year": 2025,
+        "citation_count": 12
+      },
+      {
+        "id": "dup-bench-01b",
+        "title": "Crystal structure of a DExH box DNA helicase (Working Version)",
+        "abstract": "arXiv Preprint: crystal structure DExH helicase",
+        "doi": "",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 28
+      },
+      {
+        "id": "dup-bench-02a",
+        "title": "Ontological Mapping of Ancient Sanskrit Texts Using Modern Transformers",
+        "abstract": "Transformer ontology alignment for Sanskrit corpora",
+        "doi": "",
+        "primary_source": "arXiv",
+        "sources": [
+          "arXiv"
+        ],
+        "year": 2025,
+        "citation_count": 12
+      },
+      {
+        "id": "dup-bench-02b",
+        "title": "Ontological Mapping of Ancient Sanskrit Texts Using Modern Transformers (Working Version)",
+        "abstract": "Transformer ontology alignment for Sanskrit corpora",
+        "doi": "10.1145/3601234",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 28
+      },
+      {
+        "id": "dup-bench-03a",
+        "title": "Quantum Kernel Methods for High-Dimensional Genomic Classification",
+        "abstract": "Quantum kernels applied to genomic sequences",
+        "doi": "10.48550/arXiv.2501.00412",
+        "primary_source": "arXiv",
+        "sources": [
+          "arXiv"
+        ],
+        "year": 2025,
+        "citation_count": 12
+      },
+      {
+        "id": "dup-bench-03b",
+        "title": "Quantum Kernel Methods for High-Dimensional Genomic Classification (Working Version)",
+        "abstract": "Quantum kernels applied to genomic sequences",
+        "doi": "10.1109/TNNLS.2025.00412",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 28
+      },
+      {
+        "id": "dup-bench-04a",
+        "title": "Privacy-Preserving Federated Graph Neural Networks for Clinical Records",
+        "abstract": "Federated GNN architecture with differential privacy",
+        "doi": "",
+        "primary_source": "arXiv",
+        "sources": [
+          "arXiv"
+        ],
+        "year": 2025,
+        "citation_count": 12
+      },
+      {
+        "id": "dup-bench-04b",
+        "title": "Privacy-Preserving Federated Graph Neural Networks for Clinical Records (Working Version)",
+        "abstract": "Federated GNN architecture with differential privacy",
+        "doi": "10.1016/j.jbi.2025.104512",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 28
+      },
+      {
+        "id": "dup-bench-05a",
+        "title": "Post-Quantum Lattice Key Encapsulation on Low-Power IoT Nodes",
+        "abstract": "Efficient ML-KEM hardware benchmarks",
+        "doi": "10.48550/arXiv.2411.09123",
+        "primary_source": "arXiv",
+        "sources": [
+          "arXiv"
+        ],
+        "year": 2025,
+        "citation_count": 12
+      },
+      {
+        "id": "dup-bench-05b",
+        "title": "Post-Quantum Lattice Key Encapsulation on Low-Power IoT Nodes (Working Version)",
+        "abstract": "Efficient ML-KEM hardware benchmarks",
+        "doi": "10.1109/TC.2025.09123",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 28
+      },
+      {
+        "id": "dup-bench-06a",
+        "title": "CRISPR-Cas9 Off-Target Prediction via Attention Convolutions",
+        "abstract": "Sequence attention predictor for Cas9 cleavage",
+        "doi": "",
+        "primary_source": "arXiv",
+        "sources": [
+          "arXiv"
+        ],
+        "year": 2025,
+        "citation_count": 12
+      },
+      {
+        "id": "dup-bench-06b",
+        "title": "CRISPR-Cas9 Off-Target Prediction via Attention Convolutions (Working Version)",
+        "abstract": "Sequence attention predictor for Cas9 cleavage",
+        "doi": "10.1093/nar/gkaf018",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 28
+      },
+      {
+        "id": "dup-bench-07a",
+        "title": "Retrieval-Augmented Generation with Citation PageRank Filtering",
+        "abstract": "Citation authority re-ranking for RAG",
+        "doi": "",
+        "primary_source": "arXiv",
+        "sources": [
+          "arXiv"
+        ],
+        "year": 2025,
+        "citation_count": 12
+      },
+      {
+        "id": "dup-bench-07b",
+        "title": "Retrieval-Augmented Generation with Citation PageRank Filtering (Working Version)",
+        "abstract": "Citation authority re-ranking for RAG",
+        "doi": "10.18653/v1/2025.acl-long.44",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 28
+      },
+      {
+        "id": "dup-bench-08a",
+        "title": "Rural Agro-Econometric Yield Modeling under Monsoon Variability",
+        "abstract": "Panel regression for district crop yields",
+        "doi": "",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 12
+      },
+      {
+        "id": "dup-bench-08b",
+        "title": "Rural Agro-Econometric Yield Modeling under Monsoon Variability (Working Version)",
+        "abstract": "Panel regression for district crop yields",
+        "doi": "10.1016/j.agsy.2025.103981",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 28
+      },
+      {
+        "id": "dup-bench-09a",
+        "title": "Topological Defect Lines in Two-Dimensional Conformal Field Theories",
+        "abstract": "Defect partition functions and modular invariance",
+        "doi": "10.1142/S0217732322501930",
+        "primary_source": "arXiv",
+        "sources": [
+          "arXiv"
+        ],
+        "year": 2025,
+        "citation_count": 12
+      },
+      {
+        "id": "dup-bench-09b",
+        "title": "Topological Defect Lines in Two-Dimensional Conformal Field Theories [Preprint]",
+        "abstract": "Defect partition functions and modular invariance",
+        "doi": "10.1142/S0217732322501930",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 28
+      },
+      {
+        "id": "dup-bench-10a",
+        "title": "Mycobacterium Tuberculosis Iron Homeostasis and Oxidative Defense",
+        "abstract": "Iron regulatory pathways during infection",
+        "doi": "",
+        "primary_source": "arXiv",
+        "sources": [
+          "arXiv"
+        ],
+        "year": 2025,
+        "citation_count": 12
+      },
+      {
+        "id": "dup-bench-10b",
+        "title": "Mycobacterium Tuberculosis Iron Homeostasis and Oxidative Defense (Working Version)",
+        "abstract": "Iron regulatory pathways during infection",
+        "doi": "10.1128/mBio.01092-17",
+        "primary_source": "OpenAlex",
+        "sources": [
+          "OpenAlex"
+        ],
+        "year": 2025,
+        "citation_count": 28
+      },
+      {
+        "id": "neg-bench-01",
+        "title": "Ontological Mapping of Ancient Sanskrit Texts Using Modern Transformers (Study 1: Syntax)",
+        "abstract": "Study 1 examines Paninian syntax trees.",
+        "doi": "10.1000/neg.001",
+        "primary_source": "Crossref",
+        "sources": [
+          "Crossref"
+        ],
+        "year": 2025,
+        "citation_count": 9
+      },
+      {
+        "id": "neg-bench-02",
+        "title": "Ontological Mapping of Ancient Sanskrit Texts Using Modern Transformers (Study 2: Semantics)",
+        "abstract": "Study 2 models Nyaya epistemic logic.",
+        "doi": "10.1000/neg.002",
+        "primary_source": "Crossref",
+        "sources": [
+          "Crossref"
+        ],
+        "year": 2025,
+        "citation_count": 9
+      },
+      {
+        "id": "neg-bench-03",
+        "title": "Graph Neural Networks for Molecular Docking Affinity Prediction",
+        "abstract": "Predicting ligand binding free energy with equivariant GNNs.",
+        "doi": "10.1000/neg.003",
+        "primary_source": "Crossref",
+        "sources": [
+          "Crossref"
+        ],
+        "year": 2025,
+        "citation_count": 9
+      },
+      {
+        "id": "neg-bench-04",
+        "title": "Variational Quantum Eigensolvers for Small Peptide Folding",
+        "abstract": "Hybrid quantum-classical peptide conformation optimization.",
+        "doi": "10.1000/neg.004",
+        "primary_source": "Crossref",
+        "sources": [
+          "Crossref"
+        ],
+        "year": 2025,
+        "citation_count": 9
+      },
+      {
+        "id": "neg-bench-05",
+        "title": "Zero-Knowledge Proofs for Verifiable Academic Credential Ledgers",
+        "abstract": "zk-SNARK verification protocols for university transcripts.",
+        "doi": "10.1000/neg.005",
+        "primary_source": "Crossref",
+        "sources": [
+          "Crossref"
+        ],
+        "year": 2025,
+        "citation_count": 9
+      },
+      {
+        "id": "neg-bench-06",
+        "title": "Public Health Surveillance Dashboards Using Wastewater Metagenomics",
+        "abstract": "Pathogen lineage tracking across municipal sewersheds.",
+        "doi": "10.1000/neg.006",
+        "primary_source": "Crossref",
+        "sources": [
+          "Crossref"
+        ],
+        "year": 2025,
+        "citation_count": 9
+      },
+      {
+        "id": "neg-bench-07",
+        "title": "Urban Heat Island Mitigation via Permeable Pavement Materials",
+        "abstract": "Thermal albedo measurements across Bengaluru wards.",
+        "doi": "10.1000/neg.007",
+        "primary_source": "Crossref",
+        "sources": [
+          "Crossref"
+        ],
+        "year": 2025,
+        "citation_count": 9
+      },
+      {
+        "id": "neg-bench-08",
+        "title": "Epigenetic Chromatin Accessibility Changes During T-Cell Exhaustion",
+        "abstract": "ATAC-seq profiling in chronic viral models.",
+        "doi": "10.1000/neg.008",
+        "primary_source": "Crossref",
+        "sources": [
+          "Crossref"
+        ],
+        "year": 2025,
+        "citation_count": 9
+      },
+      {
+        "id": "neg-bench-09",
+        "title": "Sparse Mixture-of-Experts Pretraining for Low-Resource Indic Languages",
+        "abstract": "Routing efficiency across 14 billion tokens of Kannada and Sanskrit.",
+        "doi": "10.1000/neg.009",
+        "primary_source": "Crossref",
+        "sources": [
+          "Crossref"
+        ],
+        "year": 2025,
+        "citation_count": 9
+      },
+      {
+        "id": "neg-bench-10",
+        "title": "Microfinance Credit Default Forecasting via Temporal Attention",
+        "abstract": "Longitudinal borrower risk scoring in rural cooperatives.",
+        "doi": "10.1000/neg.010",
+        "primary_source": "Crossref",
+        "sources": [
+          "Crossref"
+        ],
+        "year": 2025,
+        "citation_count": 9
+      }
+    ],
+    "true_duplicate_pairs": [
+      [
+        "dup-bench-01a",
+        "dup-bench-01b"
+      ],
+      [
+        "dup-bench-02a",
+        "dup-bench-02b"
+      ],
+      [
+        "dup-bench-03a",
+        "dup-bench-03b"
+      ],
+      [
+        "dup-bench-04a",
+        "dup-bench-04b"
+      ],
+      [
+        "dup-bench-05a",
+        "dup-bench-05b"
+      ],
+      [
+        "dup-bench-06a",
+        "dup-bench-06b"
+      ],
+      [
+        "dup-bench-07a",
+        "dup-bench-07b"
+      ],
+      [
+        "dup-bench-08a",
+        "dup-bench-08b"
+      ],
+      [
+        "dup-bench-09a",
+        "dup-bench-09b"
+      ],
+      [
+        "dup-bench-10a",
+        "dup-bench-10b"
+      ]
+    ]
+  },
+  "recommendation_holdouts": [
+    {
+      "user_id": "usr-admin-001",
+      "train_paper_ids": [
+        "paper-001",
+        "paper-chanakya-001",
+        "paper-dup-001a",
+        "paper-synth-0010",
+        "paper-synth-0001"
+      ],
+      "holdout_paper_ids": [
+        "paper-synth-0000",
+        "paper-synth-0012"
+      ]
+    },
+    {
+      "user_id": "usr-admin-admin",
+      "train_paper_ids": [
+        "paper-001",
+        "paper-chanakya-001",
+        "paper-dup-001a",
+        "paper-synth-0004",
+        "paper-synth-0003"
+      ],
+      "holdout_paper_ids": [
+        "paper-synth-0014",
+        "paper-synth-0002"
+      ]
+    },
+    {
+      "user_id": "usr-admin-registrar",
+      "train_paper_ids": [
+        "paper-synth-0001",
+        "paper-synth-0012",
+        "paper-synth-0013",
+        "paper-synth-0049",
+        "paper-synth-0017"
+      ],
+      "holdout_paper_ids": [
+        "paper-synth-0048",
+        "paper-synth-0055"
+      ]
+    },
+    {
+      "user_id": "usr-faculty-001",
+      "train_paper_ids": [
+        "paper-dup-001a",
+        "paper-synth-0003",
+        "paper-synth-0010",
+        "paper-synth-0037",
+        "paper-synth-0028"
+      ],
+      "holdout_paper_ids": [
+        "paper-synth-0013",
+        "paper-synth-0029"
+      ]
+    },
+    {
+      "user_id": "usr-faculty-shobana",
+      "train_paper_ids": [
+        "paper-001",
+        "paper-chanakya-001",
+        "paper-dup-001a",
+        "paper-synth-0006",
+        "paper-synth-0000"
+      ],
+      "holdout_paper_ids": [
+        "paper-synth-0014",
+        "paper-synth-0001"
+      ]
+    },
+    {
+      "user_id": "usr-faculty-subramanya",
+      "train_paper_ids": [
+        "paper-dup-001a",
+        "paper-synth-0003",
+        "paper-synth-0010",
+        "paper-synth-0018",
+        "paper-synth-0037"
+      ],
+      "holdout_paper_ids": [
+        "paper-synth-0028",
+        "paper-synth-0029"
+      ]
+    },
+    {
+      "user_id": "usr-researcher-001",
+      "train_paper_ids": [
+        "paper-dup-001a",
+        "paper-synth-0003",
+        "paper-synth-0010",
+        "paper-synth-0011",
+        "paper-synth-0028"
+      ],
+      "holdout_paper_ids": [
+        "paper-synth-0018",
+        "paper-synth-0033"
+      ]
+    },
+    {
+      "user_id": "usr-researcher-arjun",
+      "train_paper_ids": [
+        "paper-dup-001a",
+        "paper-synth-0000",
+        "paper-synth-0003",
+        "paper-synth-0034",
+        "paper-synth-0035"
+      ],
+      "holdout_paper_ids": [
+        "paper-synth-0030",
+        "paper-synth-0025"
+      ]
+    },
+    {
+      "user_id": "usr-researcher-krishna",
+      "train_paper_ids": [
+        "paper-dup-001a",
+        "paper-synth-0003",
+        "paper-synth-0010",
+        "paper-synth-0018",
+        "paper-synth-0027"
+      ],
+      "holdout_paper_ids": [
+        "paper-synth-0029",
+        "paper-synth-0019"
+      ]
+    },
+    {
+      "user_id": "usr-student-001",
+      "train_paper_ids": [
+        "paper-dup-001a",
+        "paper-synth-0003",
+        "paper-synth-0010",
+        "paper-synth-0034",
+        "paper-synth-0035"
+      ],
+      "holdout_paper_ids": [
+        "paper-synth-0011",
+        "paper-synth-0015"
+      ]
+    }
+  ],
+  "anomaly_and_trend_benchmark": {
+    "posts": [
+      {
+        "id": "eval-spam-b1-0",
+        "author_id": "eval-spammer-burst",
+        "authorName": "Spam Bot Alpha",
+        "title": "Urgent publication offer #0",
+        "content": "Publish SCI paper in 24h guaranteed",
+        "tags": [
+          "AI"
+        ],
+        "created_at": "2026-11-27T12:53:27.028489+00:00"
+      },
+      {
+        "id": "eval-spam-b1-1",
+        "author_id": "eval-spammer-burst",
+        "authorName": "Spam Bot Alpha",
+        "title": "Urgent publication offer #1",
+        "content": "Publish SCI paper in 24h guaranteed",
+        "tags": [
+          "AI"
+        ],
+        "created_at": "2026-11-27T12:54:27.028489+00:00"
+      },
+      {
+        "id": "eval-spam-b1-2",
+        "author_id": "eval-spammer-burst",
+        "authorName": "Spam Bot Alpha",
+        "title": "Urgent publication offer #2",
+        "content": "Publish SCI paper in 24h guaranteed",
+        "tags": [
+          "AI"
+        ],
+        "created_at": "2026-11-27T12:55:27.028489+00:00"
+      },
+      {
+        "id": "eval-spam-b1-3",
+        "author_id": "eval-spammer-burst",
+        "authorName": "Spam Bot Alpha",
+        "title": "Urgent publication offer #3",
+        "content": "Publish SCI paper in 24h guaranteed",
+        "tags": [
+          "AI"
+        ],
+        "created_at": "2026-11-27T12:56:27.028489+00:00"
+      },
+      {
+        "id": "eval-spam-b1-4",
+        "author_id": "eval-spammer-burst",
+        "authorName": "Spam Bot Alpha",
+        "title": "Urgent publication offer #4",
+        "content": "Publish SCI paper in 24h guaranteed",
+        "tags": [
+          "AI"
+        ],
+        "created_at": "2026-11-27T12:57:27.028489+00:00"
+      },
+      {
+        "id": "eval-spam-b1-5",
+        "author_id": "eval-spammer-burst",
+        "authorName": "Spam Bot Alpha",
+        "title": "Urgent publication offer #5",
+        "content": "Publish SCI paper in 24h guaranteed",
+        "tags": [
+          "AI"
+        ],
+        "created_at": "2026-11-27T12:58:27.028489+00:00"
+      },
+      {
+        "id": "eval-spam-kw-1",
+        "author_id": "eval-spammer-kw1",
+        "authorName": "Crypto Promo",
+        "title": "Free Crypto Airdrop Bonus Click Here",
+        "content": "Visit telegram now to claim guaranteed crypto",
+        "tags": [
+          "Crypto"
+        ],
+        "created_at": "2026-11-27T13:03:27.028489+00:00"
+      },
+      {
+        "id": "eval-spam-kw-2",
+        "author_id": "eval-spammer-kw2",
+        "authorName": "Essay Mill",
+        "title": "Buy Thesis Fast Guaranteed Publication",
+        "content": "Contact whatsapp essay mill 100% pass",
+        "tags": [
+          "Thesis"
+        ],
+        "created_at": "2026-11-27T13:03:27.028489+00:00"
+      },
+      {
+        "id": "eval-spam-b2-0",
+        "author_id": "eval-spammer-dupbot",
+        "authorName": "Mirror Bot",
+        "title": "Win Cash Prize Research Grant",
+        "content": "Free money lottery grant click link now",
+        "tags": [
+          "Grant"
+        ],
+        "created_at": "2026-11-27T13:03:27.028489+00:00"
+      },
+      {
+        "id": "eval-benign-1",
+        "author_id": "eval-scholar-1",
+        "authorName": "Prof. Subramanya",
+        "title": "Crystal structure helicase seminar",
+        "content": "Department colloquium tomorrow at 4pm.",
+        "tags": [
+          "Biology"
+        ],
+        "created_at": "2026-11-27T13:03:27.028489+00:00"
+      },
+      {
+        "id": "eval-benign-2",
+        "author_id": "eval-scholar-2",
+        "authorName": "Dr. Shobana Nair",
+        "title": "Federated GNN benchmark dataset released",
+        "content": "Code and split indices available on GitHub.",
+        "tags": [
+          "AI"
+        ],
+        "created_at": "2026-11-27T13:03:27.028489+00:00"
+      },
+      {
+        "id": "eval-benign-3",
+        "author_id": "eval-scholar-3",
+        "authorName": "Aarav Sharma",
+        "title": "Reading group notes on Lattice Cryptography",
+        "content": "Proof sketch for ML-KEM security reduction.",
+        "tags": [
+          "Cryptography"
+        ],
+        "created_at": "2026-11-27T13:03:27.028489+00:00"
+      },
+      {
+        "id": "eval-benign-4",
+        "author_id": "eval-scholar-4",
+        "authorName": "Ananya Iyer",
+        "title": "Karnataka Agro-Econometric Panel",
+        "content": "Cleaned yield series for 30 districts.",
+        "tags": [
+          "Economics"
+        ],
+        "created_at": "2026-11-27T13:03:27.028489+00:00"
+      }
+    ],
+    "true_spam_actors": [
+      "eval-spammer-burst",
+      "eval-spammer-kw1",
+      "eval-spammer-kw2",
+      "eval-spammer-dupbot"
+    ],
+    "true_benign_actors": [
+      "eval-scholar-1",
+      "eval-scholar-2",
+      "eval-scholar-3",
+      "eval-scholar-4"
+    ],
+    "true_spike_topics": [
+      "Retrieval-Augmented Generation",
+      "Vedic Epistemology & NLP"
+    ]
+  }
+}

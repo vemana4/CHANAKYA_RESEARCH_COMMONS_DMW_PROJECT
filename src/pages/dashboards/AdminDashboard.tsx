@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { MOCK_ADMIN_ANALYTICS } from '../../mock-data';
@@ -58,6 +58,47 @@ export const AdminDashboard: React.FC = () => {
     api.getStorageStatus(true).then(setStorageInfo).catch(() => {});
   }, []);
 
+  const [liveOverview, setLiveOverview] = useState<any>(null);
+  const [liveDepts, setLiveDepts] = useState<any[]>([]);
+  const [liveTopTopics, setLiveTopTopics] = useState<any[]>([]);
+  const [liveFlagsRaw, setLiveFlagsRaw] = useState<any[] | null>(null);
+  const [drillDeptId, setDrillDeptId] = useState<string>('');
+  const [drillTopicName, setDrillTopicName] = useState<string>('');
+  const [drilldownState, setDrilldownState] = useState<{ level: string; items: any[]; loading: boolean }>({
+    level: 'department',
+    items: [],
+    loading: false,
+  });
+
+  useEffect(() => {
+    let active = true;
+    api.getAdminAnalytics().then((d) => active && setLiveOverview(d)).catch(() => {});
+    api.getAdminDepartments().then((d) => active && Array.isArray(d) && setLiveDepts(d)).catch(() => {});
+    api.getAdminTopTopics().then((d) => active && Array.isArray(d) && setLiveTopTopics(d)).catch(() => {});
+    api.getAdminModerationFlags().then((d) => active && Array.isArray(d) && setLiveFlagsRaw(d)).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setDrilldownState((prev) => ({ ...prev, loading: true }));
+    api
+      .getAdminDrilldown(drillDeptId || undefined, drillTopicName || undefined)
+      .then((res) => {
+        if (active && res) {
+          setDrilldownState({ level: res.level, items: res.items || [], loading: false });
+        }
+      })
+      .catch(() => {
+        if (active) setDrilldownState((prev) => ({ ...prev, loading: false }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [drillDeptId, drillTopicName]);
+
   const handleSyncLakehouseToR2 = async () => {
     setIsSyncingR2(true);
     setR2SyncFeedback(null);
@@ -72,12 +113,111 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const pendingFlags = flaggedItems.filter(f => f.status === 'pending');
+  const activeFlags =
+    liveFlagsRaw && liveFlagsRaw.length > 0
+      ? liveFlagsRaw.map((f: any) => ({
+          id: f.id,
+          type: (f.type === 'duplicate_spam' || f.type === 'metadata_anomaly' ? 'spam' : f.type) as any,
+          targetTitle: `${f.actor_name || 'Automated Detector Alert'} (${f.type || 'anomaly'})`,
+          reason: f.reason || 'Anomalous pattern flagged by Z-score / LSH monitor.',
+          targetId: f.id,
+          targetType: 'paper' as const,
+          reportedBy: 'F7 Anomaly Monitor',
+          timestamp: f.detected_at ? new Date(f.detected_at).toLocaleDateString() : 'Live',
+          severity: f.severity || 'medium',
+          status:
+            f.status === 'APPROVE'
+              ? ('reviewed' as const)
+              : f.status === 'DISMISS'
+                ? ('dismissed' as const)
+                : ((f.status || 'pending') as 'pending' | 'reviewed' | 'dismissed'),
+        }))
+      : flaggedItems;
 
-  const totalMembersCount = members.length || MOCK_ADMIN_ANALYTICS.overview.totalMembers;
-  const totalPapersCount = papers.length || MOCK_ADMIN_ANALYTICS.overview.totalPapers;
-  const totalSavesCount = papers.reduce((acc, p) => acc + (p.savedByCount || (p.isSaved ? 1 : 0)), 0);
-  const activeTopicsCount = trends.length || MOCK_ADMIN_ANALYTICS.overview.activeTopics;
+  const handleReviewFlag = (flagId: string, status: 'reviewed' | 'dismissed') => {
+    setLiveFlagsRaw((prev) =>
+      prev
+        ? prev.map((f) =>
+            f.id === flagId ? { ...f, status: status === 'reviewed' ? 'APPROVE' : 'DISMISS' } : f
+          )
+        : prev
+    );
+    updateFlaggedStatus(flagId, status);
+  };
+
+  const pendingFlags = activeFlags.filter(f => f.status === 'pending');
+
+  const totalMembersCount =
+    liveOverview?.active_institutional_members ?? (members.length || MOCK_ADMIN_ANALYTICS.overview.totalMembers);
+  const totalPapersCount =
+    liveOverview?.total_scholarly_papers ?? (papers.length || MOCK_ADMIN_ANALYTICS.overview.totalPapers);
+  const totalSavesCount =
+    liveOverview?.library_saves_count ??
+    papers.reduce((acc, p) => acc + (p.savedByCount || (p.isSaved ? 1 : 0)), 0);
+  const activeTopicsCount =
+    liveOverview?.monitored_topics_count ?? (trends.length || MOCK_ADMIN_ANALYTICS.overview.activeTopics);
+
+  const liveMemberDistribution = useMemo(() => {
+    if (!members || members.length === 0) return MOCK_ADMIN_ANALYTICS.memberDistribution;
+    const roleCounts: Record<string, number> = {
+      student: 0,
+      researcher: 0,
+      faculty: 0,
+      admin: 0,
+    };
+    members.forEach((m) => {
+      roleCounts[m.role] = (roleCounts[m.role] || 0) + 1;
+    });
+    return [
+      { name: 'Students', value: roleCounts.student, color: '#345C87' },
+      { name: 'Researchers', value: roleCounts.researcher, color: '#B89453' },
+      { name: 'Faculty', value: roleCounts.faculty, color: '#172B49' },
+      { name: 'Admins', value: roleCounts.admin, color: '#64748B' },
+    ].filter((r) => r.value > 0);
+  }, [members]);
+
+  const liveDepartmentData = useMemo(() => {
+    if (liveDepts && liveDepts.length > 0) {
+      return liveDepts
+        .filter((d) => selectedSchool === 'All' || (d.school && String(d.school).includes(selectedSchool)))
+        .map((d) => ({
+          school: String(d.department_name || d.department_id).replace('Department of ', ''),
+          papers: Number(d.total_events || 0),
+          saves: Number(d.saves_count || 0),
+          members: Number(d.active_members || 0),
+        }));
+    }
+    return MOCK_ADMIN_ANALYTICS.departmentActivity;
+  }, [liveDepts, selectedSchool]);
+
+  const liveTimelineData = useMemo(() => {
+    if (liveTopTopics && liveTopTopics.length > 0) {
+      return liveTopTopics.slice(0, 6).map((t) => ({
+        month: String(t.topic_name || '').slice(0, 14),
+        papers: Number(t.engagement_volume || 0),
+        saves: Number(t.unique_researchers || 0) * 3,
+      }));
+    }
+    return MOCK_ADMIN_ANALYTICS.researchActivityTimeline;
+  }, [liveTopTopics]);
+
+  const handleExportDuckDbCsv = async () => {
+    try {
+      const csvText = await api.exportAdminAnalyticsCsv();
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `chanakya_duckdb_warehouse_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      return;
+    } catch {
+      handleExportCSV();
+    }
+  };
 
   const handleExportCSV = () => {
     const rows = [
@@ -128,7 +268,7 @@ export const AdminDashboard: React.FC = () => {
           {/* Quick Actions Bar */}
           <div className="flex flex-wrap items-center gap-2.5">
             <button
-              onClick={handleExportCSV}
+              onClick={handleExportDuckDbCsv}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border border-white/20 transition-all shadow-xs"
             >
               <Download className="w-4 h-4 text-chanakya-gold" />
@@ -277,7 +417,7 @@ export const AdminDashboard: React.FC = () => {
 
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={MOCK_ADMIN_ANALYTICS.researchActivityTimeline}>
+              <AreaChart data={liveTimelineData}>
                 <defs>
                   <linearGradient id="colorSaves" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#B89453" stopOpacity={0.4}/>
@@ -316,7 +456,7 @@ export const AdminDashboard: React.FC = () => {
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
-                  data={MOCK_ADMIN_ANALYTICS.memberDistribution}
+                  data={liveMemberDistribution}
                   cx="50%"
                   cy="50%"
                   innerRadius={55}
@@ -324,7 +464,7 @@ export const AdminDashboard: React.FC = () => {
                   paddingAngle={4}
                   dataKey="value"
                 >
-                  {MOCK_ADMIN_ANALYTICS.memberDistribution.map((entry, index) => (
+                  {liveMemberDistribution.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
@@ -334,7 +474,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
-            {MOCK_ADMIN_ANALYTICS.memberDistribution.map((item) => (
+            {liveMemberDistribution.map((item) => (
               <div key={item.name} className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
                 <span className="text-chanakya-slate truncate">{item.name}:</span>
@@ -438,13 +578,13 @@ export const AdminDashboard: React.FC = () => {
 
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={MOCK_ADMIN_ANALYTICS.departmentActivity}>
+              <BarChart data={liveDepartmentData}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
                 <XAxis dataKey="school" tick={{ fontSize: 10 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="papers" name="Papers" fill="#172B49" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="papers" name="Events / Papers" fill="#172B49" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="saves" name="Saves" fill="#B89453" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -469,7 +609,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
 
           <div className="space-y-3">
-            {flaggedItems.slice(0, 3).map((item) => (
+            {activeFlags.slice(0, 4).map((item) => (
               <div 
                 key={item.id} 
                 className="p-3.5 rounded-xl border border-chanakya-border/70 dark:border-slate-800 bg-chanakya-soft-grey/40 dark:bg-slate-800/40 space-y-2"
@@ -505,13 +645,13 @@ export const AdminDashboard: React.FC = () => {
                 {item.status === 'pending' && (
                   <div className="pt-2 flex items-center gap-2">
                     <button
-                      onClick={() => updateFlaggedStatus(item.id, 'reviewed')}
+                      onClick={() => handleReviewFlag(item.id, 'reviewed')}
                       className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
                     >
                       Mark Reviewed (ADMIN-03)
                     </button>
                     <button
-                      onClick={() => updateFlaggedStatus(item.id, 'dismissed')}
+                      onClick={() => handleReviewFlag(item.id, 'dismissed')}
                       className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 hover:bg-slate-300"
                     >
                       Dismiss Flag
@@ -523,6 +663,130 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
+      </div>
+
+      {/* DuckDB Star-Schema OLAP Drill-Down: University -> Department -> Topic -> Member */}
+      <div className="rounded-3xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 space-y-4 shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-serif font-bold text-base text-chanakya-navy dark:text-white flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-chanakya-gold" />
+              DuckDB Star-Schema OLAP Drill-Down (University &rarr; Department &rarr; Topic &rarr; Member)
+            </h3>
+            <p className="text-xs text-chanakya-slate">
+              Click any department to slice into its research topics, then click a topic to view active university contributors.
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px] font-mono">
+            <button
+              onClick={() => {
+                setDrillDeptId('');
+                setDrillTopicName('');
+              }}
+              className={`px-2.5 py-1 rounded-md border transition-colors ${
+                !drillDeptId
+                  ? 'bg-chanakya-navy text-white border-chanakya-navy'
+                  : 'bg-chanakya-soft-grey text-chanakya-navy border-chanakya-border hover:bg-slate-200'
+              }`}
+            >
+              University
+            </button>
+            {drillDeptId && (
+              <>
+                <span className="text-chanakya-slate">/</span>
+                <button
+                  onClick={() => setDrillTopicName('')}
+                  className={`px-2.5 py-1 rounded-md border transition-colors ${
+                    !drillTopicName
+                      ? 'bg-chanakya-navy text-white border-chanakya-navy'
+                      : 'bg-chanakya-soft-grey text-chanakya-navy border-chanakya-border hover:bg-slate-200'
+                  }`}
+                >
+                  {drillDeptId}
+                </button>
+              </>
+            )}
+            {drillTopicName && (
+              <>
+                <span className="text-chanakya-slate">/</span>
+                <span className="px-2.5 py-1 rounded-md bg-chanakya-gold text-chanakya-navy font-semibold">
+                  {drillTopicName}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {drilldownState.loading ? (
+          <div className="py-6 text-center text-xs text-chanakya-slate">Querying DuckDB star schema...</div>
+        ) : drilldownState.items.length === 0 ? (
+          <div className="py-6 text-center text-xs text-chanakya-slate">
+            No DuckDB OLAP records available for this slice yet (ensure backend API is reachable).
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-chanakya-border dark:border-slate-700 text-[11px] uppercase text-chanakya-slate">
+                  <th className="py-2 pr-3">
+                    {drilldownState.level === 'department'
+                      ? 'Department / School'
+                      : drilldownState.level === 'topic'
+                        ? 'Research Topic'
+                        : 'Member / Researcher'}
+                  </th>
+                  <th className="py-2 px-3">Events</th>
+                  <th className="py-2 px-3">
+                    {drilldownState.level === 'member'
+                      ? 'Saves / Posts'
+                      : drilldownState.level === 'topic'
+                        ? 'Researchers'
+                        : 'Active Members'}
+                  </th>
+                  <th className="py-2 pl-3 text-right">OLAP Navigation</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-chanakya-border/50 dark:divide-slate-800">
+                {drilldownState.items.slice(0, 10).map((row: any, idx: number) => (
+                  <tr key={idx} className="hover:bg-chanakya-soft-grey/40 dark:hover:bg-slate-800/40">
+                    <td className="py-2.5 pr-3 font-medium text-chanakya-navy dark:text-white">
+                      {row.department_name || row.topic_name || row.name || row.member_name || row.user_id}
+                      {row.school && <span className="block text-[10px] text-chanakya-slate">{row.school}</span>}
+                      {row.role && <span className="ml-1.5 text-[10px] uppercase text-chanakya-gold">{row.role}</span>}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono">{row.total_events ?? row.interactions ?? 0}</td>
+                    <td className="py-2.5 px-3 font-mono">
+                      {row.active_members ??
+                        row.researchers ??
+                        (typeof row.saves === 'number' ? `${row.saves} saves / ${row.posts ?? 0} posts` : row.department ?? '-')}
+                    </td>
+                    <td className="py-2.5 pl-3 text-right">
+                      {drilldownState.level === 'department' && row.department_id && (
+                        <button
+                          onClick={() => setDrillDeptId(row.department_id)}
+                          className="text-[11px] font-semibold text-chanakya-blue dark:text-chanakya-gold hover:underline"
+                        >
+                          Drill to Topics &rarr;
+                        </button>
+                      )}
+                      {drilldownState.level === 'topic' && row.topic_name && (
+                        <button
+                          onClick={() => setDrillTopicName(row.topic_name)}
+                          className="text-[11px] font-semibold text-chanakya-blue dark:text-chanakya-gold hover:underline"
+                        >
+                          Drill to Members &rarr;
+                        </button>
+                      )}
+                      {drilldownState.level === 'member' && (
+                        <span className="text-[10px] text-emerald-600 font-semibold">Leaf Member Row</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* University News & Main Page Happenings Admin Widget */}

@@ -48,11 +48,18 @@ export interface AssistantResponse {
 export interface HybridSearchResult {
   query: string;
   mode: string;
+  cached_by?: string;
+  metadata?: {
+    total?: number;
+    deduplicated_clusters_merged?: number;
+    took_ms?: number;
+    index_version?: string;
+  };
   results: {
     external_papers: any[];
-    institutional_papers: any[];
-    discussions: any[];
-    researchers: any[];
+    university_library: any[];
+    members: any[];
+    posts: any[];
   };
 }
 
@@ -287,6 +294,10 @@ class ApiService {
     });
   }
 
+  async getPosts(feed: 'latest' | 'popular' | 'personalized' | 'following' = 'latest') {
+    return this.request<any[]>(`/posts?feed=${encodeURIComponent(feed)}`);
+  }
+
   async deletePost(postId: string) {
     return this.request<any>(`/posts/${postId}`, {
       method: 'DELETE',
@@ -377,14 +388,66 @@ class ApiService {
     return this.request<string[]>(`/search/suggestions?q=${encodeURIComponent(q)}`);
   }
 
-  // --- F6 Personalized Recommendations ---
-  async getRecommendations(userId: string = 'usr-student-001', limit: number = 10) {
-    return this.request<{ recommended_papers: any[]; user_id: string }>(`/recommendations?user_id=${userId}&limit=${limit}`);
+  // --- F6 Personalized Recommendations (Content + CF + Association Rules) ---
+  async getPaperRecommendations(limit: number = 10) {
+    return this.request<Array<{ paper: any; score: number; reason: string; algorithm: string }>>(
+      `/recommendations/papers?limit=${limit}`
+    );
   }
 
-  // --- F7 Topic Trends ---
-  async getTrends() {
-    return this.request<{ emerging_topics: any[]; anomaly_spikes: any[] }>('/trends');
+  async getMemberRecommendations(limit: number = 5) {
+    return this.request<Array<{ member: any; score: number; common_topics: string[]; reason: string }>>(
+      `/recommendations/members?limit=${limit}`
+    );
+  }
+
+  async getAlsoSavedPapers(paperId: string, limit: number = 5) {
+    return this.request<
+      Array<{
+        paper: any;
+        co_save_frequency: number;
+        support_score: number;
+        confidence_score?: number;
+        lift_score?: number;
+        rule_type?: string;
+      }>
+    >(`/recommendations/papers/${encodeURIComponent(paperId)}/also-saved?limit=${limit}`);
+  }
+
+  async submitRecommendationFeedback(itemId: string, action: 'click' | 'save' | 'dismiss') {
+    return this.request<{ message: string; status: string }>('/recommendations/feedback', {
+      method: 'POST',
+      body: JSON.stringify({ item_id: itemId, action }),
+    });
+  }
+
+  // --- F7 Live Sliding-Window Trends & Anomalies ---
+  async getTrends(limit: number = 10, windowDays: number = 30) {
+    return this.request<
+      Array<{
+        id: string;
+        topic: string;
+        weekly_activity: number;
+        baseline_activity?: number;
+        paper_count?: number;
+        unique_researchers?: number;
+        growth_percentage: number;
+        z_score: number;
+        is_spike: boolean;
+        status: string;
+      }>
+    >(`/trends?limit=${limit}&window_days=${windowDays}`);
+  }
+
+  async getAdminModerationFlags() {
+    return this.request<any[]>('/trends/admin/flags');
+  }
+
+  async reviewModerationFlag(flagId: string, decision: string, notes: string = '') {
+    return this.request<any>(`/trends/admin/flags/${encodeURIComponent(flagId)}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, notes }),
+    });
   }
 
   // --- F8 Grounded Research Assistant (RAG + Gemini AI) ---
@@ -402,6 +465,88 @@ class ApiService {
   // --- F9 DuckDB Analytical Data Warehouse ---
   async getAdminAnalytics() {
     return this.request<any>('/admin/analytics/overview');
+  }
+
+  async getAdminDepartments() {
+    return this.request<any[]>('/admin/analytics/departments');
+  }
+
+  async getAdminTopTopics() {
+    return this.request<any[]>('/admin/analytics/topics');
+  }
+
+  async getAdminCollaboration() {
+    return this.request<any[]>('/admin/analytics/collaboration');
+  }
+
+  async getAdminDrilldown(departmentId?: string, topicName?: string) {
+    const qs = new URLSearchParams();
+    if (departmentId) qs.set('department_id', departmentId);
+    if (topicName) qs.set('topic_name', topicName);
+    return this.request<{ level: string; department_id?: string; topic_name?: string; items: any[] }>(
+      `/admin/analytics/drilldown?${qs.toString()}`
+    );
+  }
+
+  async exportAdminAnalyticsCsv(): Promise<string> {
+    const headers: Record<string, string> = {};
+    if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
+    const res = await fetch(`${API_BASE_URL}/admin/analytics/export`, { headers });
+    if (!res.ok) throw new Error(`Export failed: ${res.status}`);
+    return res.text();
+  }
+
+  // --- F3 Library Notes, Collections & Save Actions ---
+  async savePaper(paperId: string) {
+    return this.request<{ message: string; saved: boolean; saved_by_count?: number }>(
+      `/papers/${encodeURIComponent(paperId)}/save`,
+      { method: 'POST' }
+    );
+  }
+
+  async unsavePaper(paperId: string) {
+    return this.request<{ message: string; saved: boolean }>(
+      `/papers/${encodeURIComponent(paperId)}/save`,
+      { method: 'DELETE' }
+    );
+  }
+
+  async addPaperToCollection(collectionId: string, paperId: string) {
+    return this.request<any>(`/library/collections/${encodeURIComponent(collectionId)}/papers`, {
+      method: 'POST',
+      body: JSON.stringify({ paper_id: paperId }),
+    });
+  }
+
+  async removePaperFromCollection(collectionId: string, paperId: string) {
+    return this.request<any>(
+      `/library/collections/${encodeURIComponent(collectionId)}/papers/${encodeURIComponent(paperId)}`,
+      { method: 'DELETE' }
+    );
+  }
+
+  async savePaperNotes(paperId: string, notes: string) {
+    return this.request<{ status: string; paper_id: string; notes: string }>(
+      `/library/papers/${encodeURIComponent(paperId)}/notes`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ notes }),
+      }
+    );
+  }
+
+  async followTopic(topic: string) {
+    return this.request<{ status: string; followed_topics: string[] }>('/users/me/topics', {
+      method: 'POST',
+      body: JSON.stringify({ topic }),
+    });
+  }
+
+  async unfollowTopic(topic: string) {
+    return this.request<{ status: string; followed_topics: string[] }>(
+      `/users/me/topics/${encodeURIComponent(topic)}`,
+      { method: 'DELETE' }
+    );
   }
 
   // --- Official Chanakya University Institutional Directory ---

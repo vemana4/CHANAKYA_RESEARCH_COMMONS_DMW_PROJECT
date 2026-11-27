@@ -1,261 +1,131 @@
-# Chanakya Research Commons
-**Centralized University Research Collaboration Platform**  
-*Institution: Chanakya University, Bangalore*  
-*Project: Data Mining and Warehousing Mini-Project (2026–27)*  
-*Scope: Complete Frontend Architecture, Design System & Interactive Client-Side Implementation*
+# Chanakya Research Commons — Institutional Scholarly Intelligence Platform
+
+Chanakya Research Commons is a full-stack academic discovery, collaborative research library, data mining, and analytical warehouse platform designed for **Chanakya University, Bengaluru**.
+
+Live Production Deployment: **https://chanakya-research-commons-dmw-proje.vercel.app**
 
 ---
 
-## 🌟 Executive Summary
+## Core Features (F1 – F9)
 
-**Chanakya Research Commons** is a centralized, role-aware academic research discovery and collaboration platform tailored to the academic ecosystem of **Chanakya University, Bangalore**. It provides unified search across external scholarly open archives (arXiv, OpenAlex, Semantic Scholar), local university repositories, student-faculty discussions, intelligent research recommendations, and institutional analytics.
-
-This project covers the complete frontend application across **four user roles**, incorporating all **nine core subsystems (F1–F9)** and **all 84 proposed routes**.
-
----
-
-## 👥 Four Differentiated User Roles & Demo Credentials
-
-The platform features tailored experiences, permissions, and dashboards for four university tracks. All accounts can be logged into via the role-specific login screens or switched dynamically with a **1-click Quick Role Switcher** in the top navigation bar and sidebar:
-
-| Role | Demo Email | Password | Primary Workspace / Dashboard | Key Role Capabilities |
-| :--- | :--- | :--- | :--- | :--- |
-| **Student Scholar** | `student@demo.edu` | `demo123` | `/student/dashboard` | Discover papers, create collections, save literature, follow faculty mentors, submit thesis queries. |
-| **Faculty & Guide** | `faculty@demo.edu` | `demo123` | `/faculty/dashboard` | Deposit university publications, broadcast student research calls, review student applicants, track citation velocity. |
-| **Research Fellow** | `researcher@demo.edu` | `demo123` | `/researcher/dashboard` | Manage literature reviews, register preprints & DOIs, explore high-dimensional data mining papers, collaborate across schools. |
-| **Administrator** | `admin@demo.edu` | `demo123` | `/admin/dashboard` | Access institutional analytics, monitor research trends, inspect real-time spam & scrapers, audit flagged posts, export CSV reports. |
-
----
-
-## 🏛️ Subsystem Blueprint (F1 – F9 Implementation)
-
-### 🔹 F1. Accounts and Profiles
-- **Role-specific Authentication**: Dedicated login & registration tracks for Student, Faculty, Researcher, and restricted access for Administrator.
-- **Academic Profiles**: Scholar photos, designations, department affiliation, bio, personal website/ORCID links, and research interest tag chips.
-- **Following System**: Interactive `+ Follow` / `Following` toggle with real-time followers/following counters (`MEMBER-01`, `MEMBER-02`).
-- **Profile Customization**: In-place profile editor modal (`PROFILE-01`, `PROFILE-02`).
-- **Member Directory**: Filter by Academic School (all 6 Chanakya schools) and role track (`/members/directory`).
-
-### 🔹 F2. Posts and Discussions
-- **Community Feed**: Multi-view filtering (`For You / Latest`, `Following Mentors`, `Most Upvoted`, `Saved Posts`).
-- **Post Composer**: Add title, research content, tag chips, attached library paper selector, external GitHub/arXiv links, and live preview toggle.
-- **Interactions**: Upvoting with dynamic counter, nested comments with replies, copy discussion link, and moderation reporting modal.
-
-### 🔹 F3. Research Library
-- **Personal Collections**: Create public/private collections, rename, delete (`LIB-03`, `LIB-05`).
-- **Saved Papers**: Save/unsave toggle from any card with automatic count updates.
-- **Paper Deposit & Import**: Manual metadata deposition (`/library/add`) or 1-click DOI / arXiv resolution (`/library/import`).
-- **Private Scholar Notes**: Add and persist literature review notes directly to individual paper records.
-- **Reading History**: Automated tracking of recently accessed abstracts and papers.
-
-### 🔹 F4. External Content Presentation
-- **Scholarly Source Badges**: Direct visual tagging for `arXiv`, `OpenAlex`, `Semantic Scholar`, `Curated RSS`, and `University Repository`.
-- **Bibliographic Metadata**: DOIs, arXiv IDs, authors, publication years, conference/journal names, and structured abstracts.
-- **Citation Generator**: 1-click formatted citations in **APA**, **IEEE**, **BibTeX**, and **MLA** formats.
-
-### 🔹 F5. Unified Search — Centerpiece
-- **Four Integrated Result Panels**:
-  1. *External Papers*: Scholarly open source publications with merged duplicate labels.
-  2. *University Library*: Saved research papers and local repository records.
-  3. *Researchers*: Faculty guides, postdocs, and student researchers.
-  4. *Discussions*: Community peer-review posts and student queries.
-- **Search Modes**: Semantic vector-style retrieval vs. Keyword exact search.
-- **Filters & Sorting**: Filter by school, publication year, source, and sort by relevance, newest, citations, or saves.
-
-### 🔹 F6. Recommendations
-- **Three Core Streams**:
-  - *A. Recommended Papers*: Based on active interests, recent searches, and saved collections.
-  - *B. Recommended Collaborators*: Matching cross-school faculty and researchers.
-  - *C. Association Rules*: "Members who saved this paper also saved..."
-- **"Why Recommended" Context**: Clear explanation badge on each recommended card with dismiss (`REC-02`) and refresh (`REC-01`) controls.
-
-### 🔹 F7. Trends and Monitoring
-- **Trending Topics**: Growth percentage indicators, paper counts, and weekly activity timelines.
-- **Spike Detection**: Visual alert tags for sudden bursts in publication or discussion velocity.
-- **Time Range Filters**: Toggle trends across 7 Days, 30 Days, 90 Days, or 6 Months (`TREND-01`).
-- **Topic Velocity Deep Dive**: Dedicated topic view (`/trends/:topic`) with 6-month historical trajectory charts.
-
-### 🔹 F8. AI Research Assistant
-- **Scholarly Chat Interface**: Multi-session inquiry history with "New Research Inquiry" and "Clear Chat".
-- **Grounded Citations**: Responses feature citation numbers `[1]`, `[2]` linked to actual papers in the corpus.
-- **Expandable Passages**: Interactive accordion revealing the exact source passage retrieved for each citation (`AI-05`).
-- **Controls**: Copy response (`AI-03`), regenerate alternate answer (`AI-06`), and suggested starter prompts.
-
-### 🔹 F9. Institutional Analytics (Administrator Only)
-- **Executive KPIs**: Total members (1,482), total papers (3,418), saves (14,920), discussions (2,840), and health score.
-- **Visualizations (Recharts)**:
-  - *Donut Chart*: Member distribution across Students, Faculty, Researchers, and Admins.
-  - *Area Chart*: Monthly output and save velocity over time.
-  - *Bar Chart*: School-by-school research comparisons.
-  - *Growth Velocities*: Cross-school research momentum indexes.
-- **Real-Time Watchdog**: Live audit log of flagged content, rate limit anomalies, and scraper warnings.
-- **Export Engine**: Client-side CSV report generator (`ADMIN-04`).
+1. **F1: Unified Institutional Authentication & Pre-Built Scholar Personas**
+   - Single unified `/auth` experience (`src/pages/auth/AuthPage.tsx`) supporting password login, Supabase Email OTP + Resend SMTP fallback (`/api/v1/auth/otp/send`, `/api/v1/auth/supabase/exchange`), and institutional registration (`/api/v1/auth/register`) with RBAC (`student`, `researcher`, `faculty`, `admin`).
+   - Pre-built institutional accounts across Chanakya University Schools (`@chanakyauniversity.edu.in`) plus demo accounts (`@demo.edu`) synced to Supabase & `operational_store.json`.
+2. **F2: Community Research Discussions & Follow Feed**
+   - Scholarly posts (`project_update`, `collaboration`, `publication`, `event`, `discussion`), image uploads backed by Cloudflare R2 / local storage (`/api/v1/posts/upload-image`), threaded comments/upvotes, mentor/peer follow graph, and feed modes (`?feed=latest|popular|personalized|following`).
+3. **F3: Personal Scholar Library, Collections & Notes**
+   - Save/unsave papers (`POST/DELETE /api/v1/papers/{id}/save`), create collections (`POST /api/v1/library/collections`), add/remove papers (`POST/DELETE /api/v1/library/collections/{id}/papers`), export BibTeX/RIS citations, and persist private methodology notes (`PATCH /api/v1/library/papers/{id}/notes`).
+4. **F4: Medallion Lakehouse Ingestion (arXiv, OpenAlex, Crossref -> Bronze / Silver / Gold)**
+   - Live paper identifier resolution (`POST /api/v1/papers/import` for DOI/arXiv IDs) and admin batch ingestion (`POST /api/v1/papers/ingest-batch`).
+   - **Bronze** (`backend/data/lakehouse/bronze/`): raw unchanged XML/JSON payloads from upstream APIs.
+   - **Silver** (`backend/data/lakehouse/silver/papers_silver.parquet`): normalized, schema-checked, MinHash+LSH deduplicated Parquet table.
+   - **Gold** (`backend/data/lakehouse/gold/*.parquet` & `backend/data/warehouse.duckdb`): Star Schema analytical warehouse (`fact_research_activity`, `dim_department`, `dim_paper`, `dim_user`, `dim_topic`).
+5. **F5: Hybrid Semantic + Lexical Search with Entity Resolution**
+   - `HybridSearchEngine` (`backend/ml/search/hybrid_search.py`) combining corpus-wide **TF-IDF cosine similarity**, **domain synonym expansion**, **BM25 lexical scoring**, **pure-Python Citation PageRank**, **recency priors**, and **MinHash (64-hash, 16x4 LSH) near-duplicate merging** (`/api/v1/search`, Upstash Redis caching).
+6. **F6: Personalized Recommendations & Association Rules**
+   - `RecommenderEngine` (`backend/ml/recommendations/recommender.py`): **User-User Jaccard Collaborative Filtering**, content-interest matching, cold-start onboarding recommendations, **collaborator discovery** (`/api/v1/recommendations/members`), and **Co-Save Association Rule Mining** (`support`, `confidence`, `lift` on `/api/v1/recommendations/papers/{id}/also-saved`).
+7. **F7: Live Sliding-Window Trends & Spam/Anomaly Watchdog**
+   - `TrendAndSpamDetector` (`backend/ml/anomaly_detection/trend_detector.py`): DuckDB sliding-window growth & Poisson **Z-score spike detection** (`GET /api/v1/trends`), MinHash duplicate cluster alerts, spam burst/promotional keyword detection (`/api/v1/trends/admin/flags`), and moderator review workflow.
+8. **F8: Grounded Institutional AI Research Assistant (RAG + Gemini)**
+   - `ResearchAssistantRAG` (`backend/rag/research_assistant.py`) powered by **Google Gemini** (`gemini-3.6-flash` / Interactions + `generateContent` with offline extractive synthesis fallback) grounded strictly in Chanakya Library passages (`[1]..[k]` verifiable paper & section citations).
+9. **F9: Institutional DuckDB Star-Schema OLAP & CSV/Parquet Analytics**
+   - Admin dashboard (`src/pages/dashboards/AdminDashboard.tsx`) connected to `/api/v1/admin/analytics/*`: Star Join department rankings, top research topics, cross-department collaboration matrix, interactive 3-level **OLAP Drill-Down (`University -> Department -> Topic -> Member`)**, and live DuckDB CSV export (`/api/v1/admin/analytics/export`).
 
 ---
 
-## 🏫 Academic Schools of Chanakya University
+## Tech Stack
 
-The platform models the six official academic schools of Chanakya University:
-1. **School of Engineering**
-2. **School of Biosciences**
-3. **School of Management Sciences**
-4. **School of Mathematics and Natural Sciences**
-5. **School of Law, Governance and Public Policy**
-6. **School of Arts, Humanities and Social Sciences**
-
----
-
-## 🎨 Design System & Visual Hierarchy
-
-- **Color Palette**:
-  - Deep Institutional Navy: `#172B49`
-  - Academic Blue: `#345C87`
-  - Muted University Gold: `#B89453`
-  - Warm Ivory Surface: `#F7F5F0`
-  - Soft Neutral Gray: `#F1F3F6`
-  - Dark Midnight Surface: `#101827` / `#172235`
-- **Typography**: Clean, academic sans-serif (Inter) paired with serif editorial headings.
-- **Theme Modes**: Full, flicker-free light mode and dark mode with persistent user preference.
-- **Glassmorphism**: Subtle translucent navigation headers and cards with backdrop blur.
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, TypeScript, Tailwind CSS, Recharts, Lucide Icons, Vite |
+| **Backend API** | FastAPI, Pydantic v2, PyJWT, Passlib/bcrypt, HTTPX |
+| **ML & Data Mining** | Pure-Python MinHash/LSH, Citation PageRank, TF-IDF Cosine + BM25, User-User CF, Association Rules (`support`, `confidence`, `lift`), Poisson Z-score Anomaly Detector |
+| **Lakehouse & OLAP** | DuckDB Star Schema + Parquet (`Bronze` -> `Silver` -> `Gold`), Upstash Redis cache |
+| **Auth & Storage** | Supabase Auth & PostgreSQL sync, Cloudflare R2 object storage (with local disk fallback), Google Gemini RAG |
+| **Deployment** | Vercel Serverless Python (`api/index.py`) + Static SPA (`vite.config.ts`) & Docker Compose (`docker-compose.yml`) |
 
 ---
 
-## 🚀 Getting Started & Local Development
+## Quick Start (Local Development)
 
-### Prerequisites
-- Node.js (v18+ or v20+)
-- npm (v9+ or v10+)
+### 1. Backend (FastAPI + DuckDB Lakehouse)
 
-### Installation
 ```bash
-# Clone or navigate to the project directory
-cd /Users/vemanahemanthbabu/Documents/datamining
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r ../requirements.txt
 
-# Install dependencies (React 18, React Router v6, Recharts, Lucide React, Tailwind CSS)
-npm install
+# Configure environment variables (copy .env.example or set SUPABASE_URL, GEMINI_API_KEY, JWT_SECRET)
+cp .env.example .env  # optional for external keys; local operational store works out of the box
+
+# Optional: refresh seeded saves, Bronze/Silver/Gold lakehouse, DuckDB star schema & ground truth
+PYTHONPATH=. python3 scripts/seed_lakehouse_and_interactions.py
+
+# Start backend on port 8000
+PYTHONPATH=. uvicorn app.main:app --reload --port 8000
 ```
 
-### Running the Application
+### 2. Frontend (React + Vite)
+
 ```bash
-# Start Vite development server
+npm install
 npm run dev
 ```
-Open your browser at `http://localhost:3000` to interact with the application.
 
-### Running Automated Test Suite
-```bash
-# Execute Vitest test suite
-npm test
-```
-All store actions, role transitions, PaperCards, and component tests will execute in jsdom.
+Frontend runs at `http://localhost:5173` and proxies `/api` requests cleanly via `VITE_API_BASE_URL` or `http://127.0.0.1:8000/api/v1`.
 
-### Production Build
+### 3. Docker Compose (Backend + Postgres + Redis + MinIO + Frontend)
+
 ```bash
-# Verify TypeScript types and generate production bundle
-npm run build
+docker compose up --build
 ```
-Build assets will be packaged into the `dist/` directory.
 
 ---
 
-## 🗺️ Complete Route Inventory (All 84 Routes)
+## Pre-Built Institutional Accounts
 
-### Public & Authentication
-- `/` — University Commons Landing Page
-- `/about` — About Chanakya Research Commons
-- `/research-areas` — 6 Academic Schools & Research Areas
-- `/members` — Public Member Directory
-- `/publications` — Public Publications Archive
-- `/help` — Help Centre & Frequently Asked Questions
-- `/contact` — Bangalore Campus & Deanery Contacts
-- `/privacy` — Privacy & DPDP Act Data Governance
-- `/terms` — Terms of Academic Use
-- `/auth` — Role Selection Hub (Student, Faculty, Researcher, Administrator)
-- `/auth/student/login` — Student Scholar Login
-- `/auth/faculty/login` — Faculty & Advisor Login
-- `/auth/researcher/login` — Research Fellow Login
-- `/auth/admin/login` — Administrator Restricted Access Console
-- `/auth/student/register` — Student Registration
-- `/auth/faculty/register` — Faculty Onboarding Form
-- `/auth/researcher/register` — Researcher Affiliation Form
-- `/auth/forgot-password` — Password Recovery
-- `/auth/reset-password` — Credential Reset
-- `/unauthorized` — 403 Access Denied
-- `/session-expired` — Session Expiration Notification
-- `/offline` — Cached Offline Library State
+Use the unified `/auth` page (`http://localhost:5173/auth` or live `/auth`) with email + password or OTP:
 
-### Role-Specific Workspaces
-- `/student/dashboard` — Student Personalized Workspace
-- `/student/profile` — Student Research Profile
-- `/student/profile/edit` — Student Profile Editor
-- `/student/feed` — Student Discussion Feed
-- `/student/library` — Student Saved Literature
-- `/student/collections` — Student Curated Collections
-- `/student/recommendations` — Student Research Matchmaking
-- `/faculty/dashboard` — Faculty Advisor Workspace
-- `/faculty/profile` — Faculty Profile & Lab Summary
-- `/faculty/profile/edit` — Faculty Profile Editor
-- `/faculty/publications` — Faculty Authored Works
-- `/faculty/activity` — Faculty Research Velocity
-- `/faculty/recommendations` — Cross-School Co-Investigators
-- `/researcher/dashboard` — Postdoctoral Fellowship Workspace
-- `/researcher/profile` — Researcher Profile
-- `/researcher/profile/edit` — Researcher Profile Editor
-- `/researcher/workspace` — Literature Synthesis Workspace
-- `/researcher/publications` — Registered Preprints & DOIs
-- `/researcher/collections` — Themed Research Collections
+| Persona | Institutional Email (`@chanakyauniversity.edu.in`) | Password | Role |
+| :--- | :--- | :--- | :--- |
+| **Dean / Faculty** | `h.subramanya@chanakyauniversity.edu.in` | `Chanakya#2026` | `faculty` |
+| **Faculty** | `shobana.nair@chanakyauniversity.edu.in` | `Chanakya#2026` | `faculty` |
+| **Researcher** | `krishna.prasad@chanakyauniversity.edu.in` | `Chanakya#2026` | `researcher` |
+| **Researcher** | `arjun.nair@chanakyauniversity.edu.in` | `Chanakya#2026` | `researcher` |
+| **Student** | `aarav.sharma@chanakyauniversity.edu.in` | `Chanakya#2026` | `student` |
+| **Student** | `ananya.iyer@chanakyauniversity.edu.in` | `Chanakya#2026` | `student` |
+| **University Admin** | `registrar@chanakyauniversity.edu.in` | `ChanakyaAdmin#2026` | `admin` |
 
-### Shared Research Platform
-- `/search` — Unified Research Search Centerpiece
-- `/search/results` — Search Results with 4 Result Panels
-- `/papers/:id` — Paper Details, Citations & Notes
-- `/library` — Research Library Home
-- `/library/:id` — Library Paper Record
-- `/library/add` — Manual Paper Deposition Form
-- `/library/import` — DOI / arXiv Metadata Importer
-- `/library/collections` — All Literature Collections
-- `/library/collections/:id` — Collection Details & Manage
-- `/community` — Academic Community Feed
-- `/community/create` — Publish Discussion Composer
-- `/community/edit/:id` — Edit Discussion
-- `/community/:id` — Discussion Details & Nested Replies
-- `/community/saved` — Bookmarked Discussions
-- `/members/directory` — Scholar Directory & School Filters
-- `/members/:id` — Scholar Public Profile
-- `/members/:id/followers` — Scholar Followers List
-- `/members/:id/following` — Scholar Following List
-- `/recommendations` — Intelligent Recommendations Hub
-- `/trends` — Trending Topics & Growth Velocities
-- `/trends/:topic` — Topic Deep Dive & 6-Month Curves
-- `/assistant` — AI Research Assistant & Citations
-- `/assistant/:id` — Saved Assistant Inquiry Session
-- `/notifications` — Platform Notification Center
-
-### Administrator Workspace
-- `/admin/dashboard` — Executive Analytics Overview
-- `/admin/analytics` — Institutional Bibliometrics
-- `/admin/analytics/departments` — Department Comparison
-- `/admin/analytics/topics` — Active Topics Monitor
-- `/admin/analytics/collaboration` — Cross-School Matrix
-- `/admin/members` — Member Directory & Permission Oversight
-- `/admin/members/:id` — Admin Member Inspection
-- `/admin/content` — Content Moderation Log
-- `/admin/monitoring` — Real-Time Activity & Flags
-- `/admin/spam` — Anomaly & Crawler Watchdog
-- `/admin/trends` — University Trend Configurations
-- `/admin/reports` — Senate & Accreditation CSV Export
-
-### Settings & System
-- `/settings/account` — Profile & Department Preferences
-- `/settings/profile` — Scholar Profile Configuration
-- `/settings/appearance` — Light / Dark Theme Switch
-- `/settings/notifications` — Alert Frequency Toggles
-- `/settings/security` — Credential & Password Management
-- `/settings/help` — Support Documentation
-- `*` — 404 Not Found Page
+*(Quick-fill demo role presets are also seeded as `student@demo.edu`, `researcher@demo.edu`, `faculty@demo.edu`, and `admin@demo.edu` with password `demo123`.)*
 
 ---
 
-## 🛡️ Scope Boundary Note
+## Reproducible Evaluation & Verification
 
-As specified in Phase 23 of the project blueprint, this codebase is an end-to-end **frontend implementation**. All backend APIs, vector embeddings, external crawler daemons, and database migrations are simulated via realistic client-side state, `localStorage` persistence, and rich academic datasets, ensuring a completely demonstrable application ready for evaluation.
+Run the automated IR, Entity Resolution, Recommender, Anomaly Detection, and DuckDB Lakehouse benchmark (`backend/scripts/run_evaluation.py` against `backend/data/ground_truth/evaluation_benchmark.json`):
+
+```bash
+cd backend
+PYTHONPATH=. .venv/bin/python3 scripts/run_evaluation.py
+```
+
+Latest reproduced benchmark highlights (`514` papers, `59` users, `321` co-save records, `2,086` DuckDB events):
+
+| Module | Metric | Baseline | System v2 |
+| :--- | :--- | :--- | :--- |
+| **F5 Search** (10 Queries) | `P@5` / `MRR` / `nDCG@10` / Latency | Keyword: `0.260` / `0.809` / `0.507` (`149.4ms`) | Hybrid (TF-IDF + PageRank): **`0.420`** / **`0.917`** / **`0.718`** (`11.6ms`) |
+| **F5 Entity Resolution** | `Precision` / `Recall` / `F1` | Exact DOI Only: `1.000` / `0.100` / `0.182` | MinHash + LSH (16x4): **`0.909`** / **`1.000`** / **`0.952`** |
+| **F6 Recommender** (10 Holdouts) | `P@5` / `Recall@5` / `nDCG@5` | Popularity: `0.020` / `0.050` / `0.031` | Hybrid CF: **`0.160`** / **`0.400`** / **`0.277`** (`50` Assoc Rules, Mean Lift **`2.239`**) |
+| **F7 Anomaly & Trends** | `Precision` / `Recall` / `F1` | — | Spam: **`1.000`** / **`1.000`** / **`1.000`** · Spikes: **`0.667`** / **`1.000`** / **`0.800`** |
+| **F9 DuckDB Star OLAP** | Star Join + 3-Level Drill-Down | — | `5` aligned depts (`3.82ms`), Drill-down (`4.43ms`), Bronze=`8` / Silver=`True` / Gold=`4` Parquet |
+
+Run full backend and frontend test suites:
+
+```bash
+# Backend pytest suite
+cd backend && PYTHONPATH=. .venv/bin/pytest tests/test_backend.py -v
+
+# Frontend unit tests & production bundle
+npm test -- --run && npm run build
+```
