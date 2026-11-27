@@ -20,9 +20,7 @@ import {
   PrivacyPage, 
   TermsPage 
 } from '../pages/public/PublicInformationPages';
-import { RoleSelectionPage } from '../pages/auth/RoleSelectionPage';
-import { RoleLoginPage } from '../pages/auth/RoleLoginPage';
-import { RoleRegisterPage } from '../pages/auth/RoleRegisterPage';
+import { AuthPage } from '../pages/auth/AuthPage';
 import { 
   ForgotPasswordPage, 
   ResetPasswordPage, 
@@ -99,18 +97,20 @@ export const AppRoutes: React.FC = () => {
         <Route path="/terms" element={<TermsPage />} />
       </Route>
 
-      {/* 2. Authentication Pages */}
+      {/* 2. Single Unified Authentication Portal */}
       <Route element={<AuthLayout />}>
-        <Route path="/auth" element={<RoleSelectionPage />} />
-        <Route path="/auth/student/login" element={<RoleLoginPage forcedRole="student" />} />
-        <Route path="/auth/faculty/login" element={<RoleLoginPage forcedRole="faculty" />} />
-        <Route path="/auth/researcher/login" element={<RoleLoginPage forcedRole="researcher" />} />
-        <Route path="/auth/admin/login" element={<RoleLoginPage forcedRole="admin" />} />
-        
-        <Route path="/auth/student/register" element={<RoleRegisterPage forcedRole="student" />} />
-        <Route path="/auth/faculty/register" element={<RoleRegisterPage forcedRole="faculty" />} />
-        <Route path="/auth/researcher/register" element={<RoleRegisterPage forcedRole="researcher" />} />
-        
+        <Route path="/auth" element={<AuthPage />} />
+        <Route path="/auth/login" element={<Navigate to="/auth" replace />} />
+        <Route path="/auth/student/login" element={<Navigate to="/auth" replace />} />
+        <Route path="/auth/faculty/login" element={<Navigate to="/auth" replace />} />
+        <Route path="/auth/researcher/login" element={<Navigate to="/auth" replace />} />
+        <Route path="/auth/admin/login" element={<Navigate to="/auth" replace />} />
+
+        <Route path="/auth/register" element={<Navigate to="/auth?mode=register" replace />} />
+        <Route path="/auth/student/register" element={<Navigate to="/auth?mode=register" replace />} />
+        <Route path="/auth/faculty/register" element={<Navigate to="/auth?mode=register" replace />} />
+        <Route path="/auth/researcher/register" element={<Navigate to="/auth?mode=register" replace />} />
+
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
         <Route path="/auth/callback" element={<SupabaseCallbackPage />} />

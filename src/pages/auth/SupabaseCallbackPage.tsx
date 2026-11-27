@@ -52,12 +52,14 @@ export const SupabaseCallbackPage: React.FC = () => {
         }
 
         if (res.status === 'needs_registration' && res.verification_token) {
-          const targetRole = res.role || pending.role || 'student';
-          navigate(`/auth/${targetRole}/register`, {
+          const targetRole = (res.role || pending.role || 'student') as any;
+          navigate('/auth', {
             replace: true,
             state: {
+              initialMode: 'register',
               verifiedEmail: res.email,
               verificationToken: res.verification_token,
+              defaultRole: targetRole,
             },
           });
           return;

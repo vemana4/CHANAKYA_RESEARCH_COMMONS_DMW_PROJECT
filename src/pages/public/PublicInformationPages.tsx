@@ -269,7 +269,7 @@ export const HelpCentrePage: React.FC = () => {
     },
     {
       q: 'How do I sign in or register an account?',
-      a: 'Select your track on the Sign In portal (/auth) to authenticate using your registered institutional email & password, or log in passwordlessly using a 6-digit Email OTP verification code sent to your inbox.'
+      a: 'Sign in on the unified Sign In portal (/auth) using your registered institutional email & password — your Student, Faculty, Researcher, or Administrator workspace opens automatically — or sign in via Supabase Email OTP.'
     }
   ];
 

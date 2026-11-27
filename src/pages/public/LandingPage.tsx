@@ -48,7 +48,7 @@ export const LandingPage: React.FC = () => {
       else navigate('/student/dashboard');
       return;
     }
-    navigate(`/auth/${role}/login`);
+    navigate('/auth');
   };
 
   return (

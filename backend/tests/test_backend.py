@@ -44,6 +44,18 @@ def test_auth_all_four_roles():
         assert me.status_code == 200
         assert me.json()["role"] == r
 
+    # Verify unified email-only login (no role selector specified) for pre-built institutional accounts
+    prebuilt_cases = [
+        ("aarav.sharma@chanakyauniversity.edu.in", "Chanakya@2026", "student"),
+        ("shobana.p@chanakyauniversity.edu.in", "Chanakya@2026", "faculty"),
+        ("krishna.k@chanakyauniversity.edu.in", "Chanakya@2026", "researcher"),
+        ("registrar@chanakyauniversity.edu.in", "Admin@Chanakya2026", "admin"),
+    ]
+    for email, pw, expected_role in prebuilt_cases:
+        auto_res = client.post("/api/v1/auth/login", json={"email": email, "password": pw})
+        assert auto_res.status_code == 200, f"Pre-built unified login failed for {email}: {auto_res.text}"
+        assert auto_res.json()["user"]["role"] == expected_role
+
     # Verify demo shortcuts and unauthenticated fallbacks are strictly blocked
     assert client.post("/api/v1/auth/login", json={
         "email": "student@demo.edu",

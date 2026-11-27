@@ -1803,42 +1803,479 @@
       "email": "student@demo.edu",
       "password_hash": "d9452f1b6bfbf1382f271f5be35e02fa$3635135399c4eb3a8d8c15b362c238e195d87b728f2aa37e3c1294822779122a",
       "role": "student",
-      "status": "active"
+      "status": "active",
+      "created_at": "2026-11-21T20:18:38.849038+00:00"
     },
     "usr-faculty-001": {
       "id": "usr-faculty-001",
       "email": "faculty@demo.edu",
       "password_hash": "d9452f1b6bfbf1382f271f5be35e02fa$3635135399c4eb3a8d8c15b362c238e195d87b728f2aa37e3c1294822779122a",
       "role": "faculty",
-      "status": "active"
+      "status": "active",
+      "created_at": "2026-11-21T20:18:38.849038+00:00"
     },
     "usr-researcher-001": {
       "id": "usr-researcher-001",
       "email": "researcher@demo.edu",
       "password_hash": "d9452f1b6bfbf1382f271f5be35e02fa$3635135399c4eb3a8d8c15b362c238e195d87b728f2aa37e3c1294822779122a",
       "role": "researcher",
-      "status": "active"
+      "status": "active",
+      "created_at": "2026-11-21T20:18:38.849038+00:00"
     },
     "usr-admin-001": {
       "id": "usr-admin-001",
       "email": "admin@demo.edu",
       "password_hash": "d9452f1b6bfbf1382f271f5be35e02fa$3635135399c4eb3a8d8c15b362c238e195d87b728f2aa37e3c1294822779122a",
       "role": "admin",
-      "status": "active"
+      "status": "active",
+      "created_at": "2026-11-21T20:18:38.849038+00:00"
     },
     "usr-admin-admin": {
       "id": "usr-admin-admin",
       "email": "admin@chanakyauniversity.edu.in",
       "password_hash": "03796afeb127edac74ff10bf64ad03a7$e8c3c411adb91152db2c3de34541bf4e406e2605ae566ce921d159ebceb9c2fc",
       "role": "admin",
-      "created_at": "2026-06-01T00:00:00Z"
+      "created_at": "2026-06-01T00:00:00Z",
+      "status": "active"
     },
     "usr-student-student": {
       "id": "usr-student-student",
       "email": "student@chanakyauniversity.edu.in",
       "password_hash": "6a6e6875f165c8187fd53541d5ea9725$4683442f31595092166c01e0f05e6e46bf3f47c6595b5483c86222158eb0ac7e",
       "role": "student",
-      "created_at": "2026-06-01T00:00:00Z"
+      "created_at": "2026-06-01T00:00:00Z",
+      "status": "active"
+    },
+    "usr-synth-004": {
+      "id": "usr-synth-004",
+      "email": "kavya.deshmukh.4@chanakyauniversity.edu.in",
+      "password_hash": "b544a049d845149b8df8163ca921300c$119422f45be6014dbbb99228285f8d1fd284c62d0632a8ba236b5490679b0e29",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-005": {
+      "id": "usr-synth-005",
+      "email": "aditya.banerjee.5@chanakyauniversity.edu.in",
+      "password_hash": "163877e72ad4ed374ddf4d923f00cc3f$d68ceacdbc78c52331c098444cdb57dbeb493af1b8f6a2d65941962dc46a1b12",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-006": {
+      "id": "usr-synth-006",
+      "email": "pooja.hegde.6@chanakyauniversity.edu.in",
+      "password_hash": "71db78a6eaf9631ce1e605f85814f33b$2e015390f00198af965c2b5314806a2e44d51eea2bb42a4fdeb26fa653641f62",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-007": {
+      "id": "usr-synth-007",
+      "email": "aditya.joshi.7@chanakyauniversity.edu.in",
+      "password_hash": "d02fb32cb949585a00c888f5f99b1be4$a55a28be1a9a123c127c73972a3df487c79548b4d45e15183c1a89485b03d92a",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-008": {
+      "id": "usr-synth-008",
+      "email": "kavya.banerjee.8@chanakyauniversity.edu.in",
+      "password_hash": "5dec42a841c319109ae748601263fae9$6d8de6f25f6426903db463ef28ec5f83c7abd7b5726df8cceb7b726e77782d74",
+      "role": "faculty",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-009": {
+      "id": "usr-synth-009",
+      "email": "rahul.sharma.9@chanakyauniversity.edu.in",
+      "password_hash": "b62557e143448350302dcfaef1c16a9b$5c3581714760848d4412f623521171e3519bba152558d44131f0aaf2a8769b60",
+      "role": "faculty",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-010": {
+      "id": "usr-synth-010",
+      "email": "siddharth.natarajan.10@chanakyauniversity.edu.in",
+      "password_hash": "25ee8427bb0f22f9259ecec06acc9503$3cb5af0fb3285caeaabc19d5fe6d962b07cce7fe72190e62756211f6037661f1",
+      "role": "faculty",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-011": {
+      "id": "usr-synth-011",
+      "email": "aditya.kulkarni.11@chanakyauniversity.edu.in",
+      "password_hash": "1afedb9ebafebaef334daec852b2adf1$cc5f6bdb78f277bc0ddd00d3a2075b977588b7a23b01f4f320a2a2ab08d5a1d9",
+      "role": "faculty",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-012": {
+      "id": "usr-synth-012",
+      "email": "kavya.deshmukh.12@chanakyauniversity.edu.in",
+      "password_hash": "486ce8e4662386048e930339569a514d$8565db0b843e1afaefa47e751b4958245f22f86d104e1bd706b761b91e9fdd67",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-013": {
+      "id": "usr-synth-013",
+      "email": "gaurav.reddy.13@chanakyauniversity.edu.in",
+      "password_hash": "52ec776ca513126637ce353234c9a10e$5fc08e7a627e2e74af9069a66090fb42e1c2210d286dad224b47b4351f07691c",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-014": {
+      "id": "usr-synth-014",
+      "email": "arjun.bhat.14@chanakyauniversity.edu.in",
+      "password_hash": "cdc4516b019f05f9e61b18e8e1cf46d6$7e19782bfdb077f53cf3cb1838420fca5ba60a9ca694961a0dfeff9ab68264dc",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-015": {
+      "id": "usr-synth-015",
+      "email": "arjun.kulkarni.15@chanakyauniversity.edu.in",
+      "password_hash": "e32e89dedd7ab7aeadbfb569a62a4ebd$e7ced15efc1a5bc478370aaec58d7b2a2586234d7c1066de43790f3ef3104d18",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-016": {
+      "id": "usr-synth-016",
+      "email": "ishaan.bhat.16@chanakyauniversity.edu.in",
+      "password_hash": "c7f4950a7466eb463e58ef700add56f9$4924a4cd4ca4acc7aab563281dd5e61683117b4612b11af2914b891758774a26",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-017": {
+      "id": "usr-synth-017",
+      "email": "varun.patel.17@chanakyauniversity.edu.in",
+      "password_hash": "1824bf08ba32d735987e12a03b1aedbc$7caf3621a71822293d4d536ea8f2a76ce2550770b9deac71a9b60fc233e7a4e6",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-018": {
+      "id": "usr-synth-018",
+      "email": "tanvi.bhat.18@chanakyauniversity.edu.in",
+      "password_hash": "78190a81f8d1553700395183a809e93b$80b18fd5aa6b44dcc2752d959e5b32613db7d224ebcb877093507ddf7bfa4a77",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-019": {
+      "id": "usr-synth-019",
+      "email": "varun.kulkarni.19@chanakyauniversity.edu.in",
+      "password_hash": "c50d1abf82167835c3ae4653255d031c$1cf54e77feebb31f1032cd2721f008bd10139b0e02c004fbeb882d8b1406f766",
+      "role": "faculty",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-020": {
+      "id": "usr-synth-020",
+      "email": "neha.patel.20@chanakyauniversity.edu.in",
+      "password_hash": "79dc1f1a3277dd526b780d3840acd20f$7539dfb9fb3651b54d9120ffa90645dbd1310fc9b7252a96b638c4392fdcddbc",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-021": {
+      "id": "usr-synth-021",
+      "email": "sneha.natarajan.21@chanakyauniversity.edu.in",
+      "password_hash": "0d5b2d76a29fd7116958dded3900de3c$7c073cad16349c7899e7de07ac155e870c0a7cad2417133c00f289a7cb12f703",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-022": {
+      "id": "usr-synth-022",
+      "email": "aditya.bhat.22@chanakyauniversity.edu.in",
+      "password_hash": "b1286c392504c5c81b5e391f634b3be6$823c9b21491da985a611c9ec6a88db8d69a9daeb49a652c2e57a77c4a698428c",
+      "role": "faculty",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-023": {
+      "id": "usr-synth-023",
+      "email": "arjun.joshi.23@chanakyauniversity.edu.in",
+      "password_hash": "078125e5e09cd2f421846d59bd73d6e0$431bd72ca339b278c0b9817efc89ac73aa32b799fdfa8df504c4d832812f0b46",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-024": {
+      "id": "usr-synth-024",
+      "email": "rahul.reddy.24@chanakyauniversity.edu.in",
+      "password_hash": "8a9bf4e1ab69dde1ef00f094027bda0c$5fff040a410da79085667c3f0800fb67f92cefcafe881481dffed99e98651bd7",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-025": {
+      "id": "usr-synth-025",
+      "email": "rahul.patel.25@chanakyauniversity.edu.in",
+      "password_hash": "dd0939f5faa6e30b345824a408f000ca$d30f193b8f05109c00497a81fd1168f5c49a874bf7e02f5ef2c4683d28d6d80d",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-026": {
+      "id": "usr-synth-026",
+      "email": "aditya.hegde.26@chanakyauniversity.edu.in",
+      "password_hash": "bb004cc56714f3d15d2d9faa8d3b99b5$2b509663a00e18a56e0097db6c4977e9cda338a3416ed17b3d8576acf08caa3d",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-027": {
+      "id": "usr-synth-027",
+      "email": "varun.banerjee.27@chanakyauniversity.edu.in",
+      "password_hash": "9489b15f600df64defe67a6b466221b8$2cd87d4a4d4c713b09300cc3c5d2f9411a8d6ef844a4c27ccd1731461bfcb337",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-028": {
+      "id": "usr-synth-028",
+      "email": "siddharth.rao.28@chanakyauniversity.edu.in",
+      "password_hash": "f476e5145f77766f5912952f62f06cea$2e7c8ecc9ff0422b898b0eeb51e994b49766ee173144e9f76c9ae17e7074f039",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-029": {
+      "id": "usr-synth-029",
+      "email": "arjun.reddy.29@chanakyauniversity.edu.in",
+      "password_hash": "109ed36f55d922c6186407d77c04ea0e$d4e6e9faf6fc638e1a56604b12b1c1e2929db44d3152e4e3aa5fabe471a421d4",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-030": {
+      "id": "usr-synth-030",
+      "email": "sneha.reddy.30@chanakyauniversity.edu.in",
+      "password_hash": "ba6867413215330a41d73a71baa5362c$32ce05e4c09af68767cd575a8da41e823d9a3208263f81a107cb6c8ab843d3d9",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-031": {
+      "id": "usr-synth-031",
+      "email": "rahul.iyer.31@chanakyauniversity.edu.in",
+      "password_hash": "8feb47c65aaecca7e4be97e6046e2568$e700534f36f4a34906b4ce93df7c818a824c8f1f494355a3f4262ee58bd1d21b",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-032": {
+      "id": "usr-synth-032",
+      "email": "divya.hegde.32@chanakyauniversity.edu.in",
+      "password_hash": "2206bdbc7387e35b82708182cb121672$dda17366d17465150a07a50e8fd5382732b7ce3d2a6f406d8fbce323cb1177b5",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-033": {
+      "id": "usr-synth-033",
+      "email": "siddharth.rao.33@chanakyauniversity.edu.in",
+      "password_hash": "01402476d0628e75239cadcd299f6f9e$fa5373d7f96beb514ce6cf784b4b67af9e2eb90f28a0e764a1259675cc1f90b8",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-034": {
+      "id": "usr-synth-034",
+      "email": "tanvi.sharma.34@chanakyauniversity.edu.in",
+      "password_hash": "a52874b95aade045025f0f865fe1b7d1$0d98f7f29f0737f7e829e86a380f26f231352a50ee17770b2b8feff6ee717378",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-035": {
+      "id": "usr-synth-035",
+      "email": "varun.natarajan.35@chanakyauniversity.edu.in",
+      "password_hash": "18a279716af601d2d9d62aa385ee4d18$bf3572688e9c50a108282ec447a9d9a110a69e82555325be9f0e451928afd040",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-036": {
+      "id": "usr-synth-036",
+      "email": "gaurav.menon.36@chanakyauniversity.edu.in",
+      "password_hash": "1c685f5501f42f23fec4d0def97f0a04$7eea3c41ec1022d5f6f41ece5b201edfb88ac38858887343914a1b01f91d63c2",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-037": {
+      "id": "usr-synth-037",
+      "email": "siddharth.bhat.37@chanakyauniversity.edu.in",
+      "password_hash": "13a0db7cf1dfe5157233c28603362ff2$48ce619e809b4b40991211e1750d5a348ea0d2a7bce5a3af8f9d39d03569955c",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-038": {
+      "id": "usr-synth-038",
+      "email": "pooja.banerjee.38@chanakyauniversity.edu.in",
+      "password_hash": "945a1d43fa489edba75fa86a6c24a9d4$3e97c4045799bc290bab38e7ec176a3996bbd6cf3f8304050b455edadfb874fa",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-039": {
+      "id": "usr-synth-039",
+      "email": "ishaan.menon.39@chanakyauniversity.edu.in",
+      "password_hash": "4fa25656fcc7752528d358a3a9c8ca5b$aa925a0263e665fe7341185d3f1299c75bad9091182fafc2d73440bb710983c0",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-040": {
+      "id": "usr-synth-040",
+      "email": "gaurav.sharma.40@chanakyauniversity.edu.in",
+      "password_hash": "331be0758cf6ad8719e2cce4d0bf75d2$822840f1ab40d3d7f0ca47d755c65ad4cdf4484fe5aca920d5735350221e387f",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-041": {
+      "id": "usr-synth-041",
+      "email": "rohan.joshi.41@chanakyauniversity.edu.in",
+      "password_hash": "4b5f0fa69166a7881d57e6faeece9b08$c61294bb59ae71bd0c83922af0f32b20d3458173b8f6afe3c1227bdddaa517da",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-042": {
+      "id": "usr-synth-042",
+      "email": "kavya.reddy.42@chanakyauniversity.edu.in",
+      "password_hash": "bf885f3fc1dbda036120b56a3810c83b$9c315535291fc76f5fbe7ef57c35a9a6e286c887356dac4c65160fc1a6f05cae",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-043": {
+      "id": "usr-synth-043",
+      "email": "arjun.iyer.43@chanakyauniversity.edu.in",
+      "password_hash": "57b405ee341ce2212f962d718e965d4a$2de0e17d1413a2d735066f112e93dda0b0794d8bbd74c14fb38b5cb047807352",
+      "role": "researcher",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-044": {
+      "id": "usr-synth-044",
+      "email": "sneha.iyer.44@chanakyauniversity.edu.in",
+      "password_hash": "66a90565e581a0b1f0566db64b05ab97$2c8d6057f23122b633ed968c487964bb27ebcd7af45c67186973be7f4c649ebd",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-045": {
+      "id": "usr-synth-045",
+      "email": "ishaan.joshi.45@chanakyauniversity.edu.in",
+      "password_hash": "2893221fa547db6c99559d4245520429$59e000534f28a875af9745e496e68806ceba9c7a50aa47a079490d66bb3bc9c6",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-046": {
+      "id": "usr-synth-046",
+      "email": "neha.banerjee.46@chanakyauniversity.edu.in",
+      "password_hash": "ab3185eb000d0e457fa30cb80cd11d00$6821557a219b4412ad0590f8ba558efff8e96867276541561a1ae75ba01f6981",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-047": {
+      "id": "usr-synth-047",
+      "email": "neha.menon.47@chanakyauniversity.edu.in",
+      "password_hash": "69542db686bac44b75566266ce1983ed$cbbba29bffd01be35c48a359f122eb1a94a9e943df63c9ce158371f573f1bb16",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-048": {
+      "id": "usr-synth-048",
+      "email": "gaurav.kulkarni.48@chanakyauniversity.edu.in",
+      "password_hash": "a213dc3aecef59d17acbe34e24cde0fd$698fd288470ddc24ee288f379652a587401704ba71e8a55aec62eb498a47e723",
+      "role": "student",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-synth-049": {
+      "id": "usr-synth-049",
+      "email": "sneha.sharma.49@chanakyauniversity.edu.in",
+      "password_hash": "abe0b0831c9242bd18481f30575d9d01$20f5f8d017b71e11b04d5f88d703a0bc08a4a9751c3d5fa14ce7aefadc30726d",
+      "role": "faculty",
+      "status": "active",
+      "created_at": "2026-11-21T20:23:45.72974+00:00"
+    },
+    "usr-student-aarav": {
+      "id": "usr-student-aarav",
+      "email": "aarav.sharma@chanakyauniversity.edu.in",
+      "password_hash": "bb017feab0b0c875668a02c5133c5af9$02bd2f2810ad37dc51e50b9fa8c15323dea0e60cd67ffb80401049423d10a0e4",
+      "role": "student",
+      "status": "active",
+      "email_verified": true,
+      "created_at": "2026-11-27T11:54:49.478430+00:00"
+    },
+    "usr-student-ananya": {
+      "id": "usr-student-ananya",
+      "email": "ananya.deshpande@chanakyauniversity.edu.in",
+      "password_hash": "b9d4dfc82b1bc681a7db3ca8d7d72dc2$3a530bd9e0230529438172f82f3ed144c87eb117d921f0534de5c3d253c76f68",
+      "role": "student",
+      "status": "active",
+      "email_verified": true,
+      "created_at": "2026-11-27T11:54:49.478430+00:00"
+    },
+    "usr-faculty-shobana": {
+      "id": "usr-faculty-shobana",
+      "email": "shobana.p@chanakyauniversity.edu.in",
+      "password_hash": "26b777313345066a85484bda3c3dc738$d2721f33aa171ad831fee44d2c256b9237059d87328be0d431f0436438424e92",
+      "role": "faculty",
+      "status": "active",
+      "email_verified": true,
+      "created_at": "2026-11-27T11:54:49.478430+00:00"
+    },
+    "usr-faculty-subramanya": {
+      "id": "usr-faculty-subramanya",
+      "email": "h.subramanya@chanakyauniversity.edu.in",
+      "password_hash": "fe94d2fa57febafad1d31c5d21bf825e$26f9425cc34aa1eccc7d1be2e4c41b695929481157f838a5ad2f2e46a3d49b55",
+      "role": "faculty",
+      "status": "active",
+      "email_verified": true,
+      "created_at": "2026-11-27T11:54:49.478430+00:00"
+    },
+    "usr-researcher-krishna": {
+      "id": "usr-researcher-krishna",
+      "email": "krishna.k@chanakyauniversity.edu.in",
+      "password_hash": "b62ed991ba870f29557eb7a6e84a8a44$f2d5f9df75bfdaae30780440812a04ce75d753bf622f58e011cf1404c734f5ce",
+      "role": "researcher",
+      "status": "active",
+      "email_verified": true,
+      "created_at": "2026-11-27T11:54:49.478430+00:00"
+    },
+    "usr-researcher-arjun": {
+      "id": "usr-researcher-arjun",
+      "email": "arjun.rao@chanakyauniversity.edu.in",
+      "password_hash": "3900bcbd78c108dc97d8955d58f95ef7$36499c831794559c6ef3b8ba0f97062432b0732663e9ca71a11145d978554a28",
+      "role": "researcher",
+      "status": "active",
+      "email_verified": true,
+      "created_at": "2026-11-27T11:54:49.478430+00:00"
+    },
+    "usr-admin-registrar": {
+      "id": "usr-admin-registrar",
+      "email": "registrar@chanakyauniversity.edu.in",
+      "password_hash": "67bead6ef23830ef91c471d4df8d2d08$0dcb0f96c55d6c8315d7ec7eb518697898921705138a5e68e290744f130ec50d",
+      "role": "admin",
+      "status": "active",
+      "email_verified": true,
+      "created_at": "2026-11-27T11:54:49.478430+00:00"
     }
   },
   "profiles": {
@@ -1891,8 +2328,7 @@
       "bio": "Investigating host-pathogen interactions, mycobacterial dormancy, metal homeostasis, and antimicrobial resistance.",
       "publications_count": 8,
       "created_at": "2026-11-21T20:18:38.849038+00:00",
-      "updated_at": "2026-11-21T20:18:38.849038+00:00",
-      "avatar": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=300"
+      "updated_at": "2026-11-21T20:18:38.849038+00:00"
     },
     "usr-admin-001": {
       "user_id": "usr-admin-001",
@@ -2602,24 +3038,148 @@
       "updated_at": "2026-11-21T20:23:46.578016+00:00"
     },
     "usr-admin-admin": {
-      "name": "Admin",
+      "user_id": "usr-admin-admin",
+      "name": "Dr. Sushant T. Joshi",
       "role": "admin",
-      "department": "Computer Science & Engineering",
-      "designation": "Admin Scholar",
+      "department": "Directorate of Research & IT",
+      "school": "University Administration",
+      "designation": "Chief Research Administrator",
       "research_interests": [
-        "Machine Learning",
-        "Data Mining"
-      ]
+        "Institutional Bibliometrics",
+        "Data Governance",
+        "Research Analytics"
+      ],
+      "bio": "Overseeing institutional research metrics, publication repositories, and governance workflows at Chanakya University.",
+      "publications_count": 14,
+      "isVerified": true
     },
     "usr-student-student": {
-      "name": "Student",
+      "user_id": "usr-student-student",
+      "name": "Rohan Kulkarni",
       "role": "student",
       "department": "Computer Science & Engineering",
-      "designation": "Student Scholar",
+      "school": "School of Engineering",
+      "designation": "B.Tech CSE Scholar (Sem VI)",
       "research_interests": [
         "Machine Learning",
-        "Data Mining"
-      ]
+        "Data Mining",
+        "Natural Language Processing"
+      ],
+      "bio": "Student scholar collaborating across open preprint discovery and citation extraction.",
+      "publications_count": 2,
+      "isVerified": true
+    },
+    "usr-student-aarav": {
+      "user_id": "usr-student-aarav",
+      "name": "Aarav Sharma",
+      "role": "student",
+      "department": "Computer Science & Engineering",
+      "school": "School of Engineering",
+      "designation": "B.Tech CSE Scholar (Sem VI)",
+      "research_interests": [
+        "Graph Neural Networks",
+        "Data Mining",
+        "Vector Search"
+      ],
+      "bio": "Undergraduate researcher investigating neural graph embeddings and scholarly literature mining at Chanakya University.",
+      "publications_count": 3,
+      "isVerified": true
+    },
+    "usr-student-ananya": {
+      "user_id": "usr-student-ananya",
+      "name": "Ananya Deshpande",
+      "role": "student",
+      "department": "Data Science & Artificial Intelligence",
+      "school": "School of Engineering",
+      "designation": "M.Sc Data Science Candidate (Sem IV)",
+      "research_interests": [
+        "Differential Privacy",
+        "Healthcare Analytics",
+        "Federated Learning"
+      ],
+      "bio": "Postgraduate researcher building privacy-preserving clinical and academic data warehouses.",
+      "publications_count": 4,
+      "isVerified": true
+    },
+    "usr-faculty-shobana": {
+      "user_id": "usr-faculty-shobana",
+      "name": "Prof. Shobana Padmanabhan",
+      "role": "faculty",
+      "department": "Computer Science & Engineering",
+      "school": "School of Engineering",
+      "designation": "Professor & Research Advisor",
+      "research_interests": [
+        "Algorithmic Graph Theory",
+        "Distributed Systems",
+        "Knowledge Graphs"
+      ],
+      "bio": "Faculty guide mentoring undergraduate and doctoral cohorts in theoretical computer science and scholarly discovery.",
+      "publications_count": 42,
+      "isVerified": true
+    },
+    "usr-faculty-subramanya": {
+      "user_id": "usr-faculty-subramanya",
+      "name": "Prof. H. S. Subramanya",
+      "role": "faculty",
+      "department": "Biosciences",
+      "school": "School of Biosciences",
+      "designation": "Pro Vice-Chancellor & Dean",
+      "research_interests": [
+        "Macromolecular Crystallography",
+        "DNA Helicases",
+        "Structural Biology"
+      ],
+      "bio": "Leading structural biology and translational biosciences programs at Chanakya University.",
+      "publications_count": 68,
+      "isVerified": true
+    },
+    "usr-researcher-krishna": {
+      "user_id": "usr-researcher-krishna",
+      "name": "Dr. Krishna Kurthkoti",
+      "role": "researcher",
+      "department": "Biosciences",
+      "school": "School of Biosciences",
+      "designation": "Principal Investigator & Research Fellow",
+      "research_interests": [
+        "Molecular Genetics",
+        "Bioinformatics",
+        "Pathogen Biology"
+      ],
+      "bio": "Translational biosciences investigator working on functional genomics and open biomedical corpora.",
+      "publications_count": 31,
+      "isVerified": true
+    },
+    "usr-researcher-arjun": {
+      "user_id": "usr-researcher-arjun",
+      "name": "Dr. Arjun Rao",
+      "role": "researcher",
+      "department": "Mathematics & Natural Sciences",
+      "school": "School of Mathematics and Natural Sciences",
+      "designation": "Postdoctoral Quantum & ML Fellow",
+      "research_interests": [
+        "Quantum Kernel Methods",
+        "Topological Data Analysis",
+        "Numerical Optimization"
+      ],
+      "bio": "Postdoctoral fellow researching manifold geometry and quantum-inspired statistical learning.",
+      "publications_count": 19,
+      "isVerified": true
+    },
+    "usr-admin-registrar": {
+      "user_id": "usr-admin-registrar",
+      "name": "Dr. Vikramaditya Hegde",
+      "role": "admin",
+      "department": "Office of the Registrar & Research Directorate",
+      "school": "University Administration",
+      "designation": "University Registrar & Governance Lead",
+      "research_interests": [
+        "Academic Policy",
+        "Research Compliance",
+        "Bibliometrics"
+      ],
+      "bio": "Responsible for university member onboarding verification, research oversight, and institutional reporting.",
+      "publications_count": 11,
+      "isVerified": true
     }
   },
   "papers": {
