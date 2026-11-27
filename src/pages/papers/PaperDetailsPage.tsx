@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { PaperCard } from '../../components/papers/PaperCard';
+import { api } from '../../services/api';
 import { 
   Bookmark, 
   BookmarkCheck, 
@@ -38,6 +39,32 @@ export const PaperDetailsPage: React.FC = () => {
   const [notes, setNotes] = useState(paper.notes || '');
   const [showNoteSaved, setShowNoteSaved] = useState(false);
   const [showCollectionModal, setShowCollectionModal] = useState(false);
+  const [alsoSavedRules, setAlsoSavedRules] = useState<any[]>([]);
+
+  useEffect(() => {
+    setNotes(paper.notes || '');
+  }, [paper.id, paper.notes]);
+
+  useEffect(() => {
+    let active = true;
+    if (!paper?.id || !api.getToken()) {
+      setAlsoSavedRules([]);
+      return;
+    }
+    api
+      .getAlsoSavedPapers(paper.id, 3)
+      .then((rows) => {
+        if (active && Array.isArray(rows)) {
+          setAlsoSavedRules(rows);
+        }
+      })
+      .catch(() => {
+        if (active) setAlsoSavedRules([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [paper?.id]);
 
   // Related papers based on same school or keywords
   const relatedPapers = papers
@@ -323,6 +350,63 @@ export const PaperDetailsPage: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* Members Who Saved This Also Saved (Association Rules F6) */}
+      {alsoSavedRules.length > 0 && (
+        <div className="space-y-4 pt-4 border-t border-chanakya-border dark:border-chanakya-dark-border">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-serif font-bold text-lg text-chanakya-navy dark:text-white flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-chanakya-blue" />
+              Members Who Saved This Also Saved
+            </h3>
+            <span className="text-[10px] font-mono uppercase tracking-wider bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2.5 py-1 rounded-full">
+              Co-Save Association Rules
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {alsoSavedRules.map((item, idx) => (
+              <div
+                key={item.paper?.id || idx}
+                className="p-4 rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border space-y-2.5 shadow-card flex flex-col justify-between"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                    <span className="px-2 py-0.5 rounded bg-chanakya-soft-grey dark:bg-slate-800 text-chanakya-navy dark:text-slate-200 font-semibold">
+                      Co-saved: {item.co_save_frequency ?? 1}
+                    </span>
+                    {typeof item.support_score === 'number' && (
+                      <span className="text-chanakya-slate">Supp: {item.support_score.toFixed(3)}</span>
+                    )}
+                    {typeof item.confidence_score === 'number' && (
+                      <span className="text-chanakya-slate">Conf: {item.confidence_score.toFixed(2)}</span>
+                    )}
+                    {typeof item.lift_score === 'number' && (
+                      <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                        Lift: {item.lift_score.toFixed(2)}x
+                      </span>
+                    )}
+                  </div>
+                  <Link
+                    to={`/papers/${item.paper?.id}`}
+                    className="font-serif font-bold text-sm text-chanakya-navy dark:text-white hover:text-chanakya-blue dark:hover:text-chanakya-gold line-clamp-2 block"
+                  >
+                    {item.paper?.title}
+                  </Link>
+                  <p className="text-[11px] text-chanakya-slate truncate">
+                    {(item.paper?.authors || []).join(', ')}
+                  </p>
+                </div>
+                <Link
+                  to={`/papers/${item.paper?.id}`}
+                  className="text-[11px] font-semibold text-chanakya-blue dark:text-chanakya-gold hover:underline pt-1"
+                >
+                  Open Paper & Notes &rarr;
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Related Papers */}
       {relatedPapers.length > 0 && (

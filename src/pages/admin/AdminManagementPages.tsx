@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { RoleBadge } from '../../components/common/RoleBadge';
@@ -638,8 +638,58 @@ export const AdminMembersPage: React.FC = () => {
 export const AdminMonitoringPage: React.FC = () => {
   const { flaggedItems, updateFlaggedStatus } = useAppStore();
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'reviewed' | 'dismissed'>('all');
+  const [liveFlagsRaw, setLiveFlagsRaw] = useState<any[] | null>(null);
 
-  const filtered = flaggedItems.filter(f => filterStatus === 'all' || f.status === filterStatus);
+  useEffect(() => {
+    let active = true;
+    api
+      .getAdminModerationFlags()
+      .then((rows) => {
+        if (active && Array.isArray(rows) && rows.length > 0) {
+          setLiveFlagsRaw(rows);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const mappedFlags =
+    liveFlagsRaw && liveFlagsRaw.length > 0
+      ? liveFlagsRaw.map((f: any) => ({
+          id: f.id,
+          type: f.type || 'anomaly',
+          severity: String(f.severity || 'medium').toLowerCase(),
+          reportedBy: 'F7 Anomaly Monitor',
+          targetTitle: `${f.actor_name || 'Automated Detector Alert'} (${f.type || 'anomaly'})`,
+          reason: f.reason || 'Anomalous pattern flagged by Z-score / LSH detector.',
+          timestamp: f.detected_at ? new Date(f.detected_at).toLocaleDateString() : 'Live',
+          status:
+            f.status === 'APPROVE'
+              ? ('reviewed' as const)
+              : f.status === 'DISMISS'
+                ? ('dismissed' as const)
+                : ((String(f.status || 'pending').toLowerCase().includes('review') || f.status === 'PENDING_REVIEW'
+                    ? 'pending'
+                    : f.status === 'MERGED_CANONICAL'
+                      ? 'reviewed'
+                      : 'pending') as 'pending' | 'reviewed' | 'dismissed'),
+        }))
+      : flaggedItems;
+
+  const handleReviewAction = (id: string, status: 'reviewed' | 'dismissed') => {
+    setLiveFlagsRaw((prev) =>
+      prev
+        ? prev.map((f) =>
+            f.id === id ? { ...f, status: status === 'reviewed' ? 'APPROVE' : 'DISMISS' } : f
+          )
+        : prev
+    );
+    updateFlaggedStatus(id, status);
+  };
+
+  const filtered = mappedFlags.filter(f => filterStatus === 'all' || f.status === filterStatus);
 
   return (
     <div className="space-y-6 animate-fade-in max-w-5xl mx-auto">
@@ -664,7 +714,7 @@ export const AdminMonitoringPage: React.FC = () => {
                 : 'bg-chanakya-soft-grey dark:bg-slate-800 text-chanakya-slate'
             }`}
           >
-            {st} ({st === 'all' ? flaggedItems.length : flaggedItems.filter(f => f.status === st).length})
+            {st} ({st === 'all' ? mappedFlags.length : mappedFlags.filter(f => f.status === st).length})
           </button>
         ))}
       </div>
@@ -708,7 +758,7 @@ export const AdminMonitoringPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 {item.status !== 'reviewed' && (
                   <button
-                    onClick={() => updateFlaggedStatus(item.id, 'reviewed')}
+                    onClick={() => handleReviewAction(item.id, 'reviewed')}
                     className="px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
                   >
                     Mark Reviewed (ADMIN-03)
@@ -716,7 +766,7 @@ export const AdminMonitoringPage: React.FC = () => {
                 )}
                 {item.status !== 'dismissed' && (
                   <button
-                    onClick={() => updateFlaggedStatus(item.id, 'dismissed')}
+                    onClick={() => handleReviewAction(item.id, 'dismissed')}
                     className="px-3 py-1 rounded-lg text-xs font-medium border border-chanakya-border hover:bg-chanakya-soft-grey"
                   >
                     Dismiss Flag
@@ -732,21 +782,73 @@ export const AdminMonitoringPage: React.FC = () => {
 };
 
 export const AdminReportsPage: React.FC = () => {
-  const handleDownload = (name: string) => {
-    const csv = `Chanakya University Research Commons Report\nReport Type: ${name}\nGenerated: ${new Date().toISOString()}\nStatus: Verified\nTotal Records Sampled: 3418 papers, 1482 members\nCompliance: DPDP Act 2023 Compliant`;
-    const blob = new Blob([csv], { type: 'text/csv' });
+  const { papers, members, posts } = useAppStore();
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+
+  const triggerDownload = (filename: string, csvContent: string) => {
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${name.toLowerCase().replace(/\s+/g, '_')}_2026.csv`;
+    a.download = filename;
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownload = async (reportKey: string, name: string) => {
+    setDownloadingKey(reportKey);
+    const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_2026.csv`;
+    try {
+      if (reportKey === 'duckdb') {
+        const csvText = await api.exportAdminAnalyticsCsv();
+        triggerDownload(slug, csvText);
+        return;
+      }
+      if (reportKey === 'departments') {
+        const depts = await api.getAdminDepartments();
+        const header = 'department_id,department_name,school,total_events,active_members,saves_count,posts_count';
+        const rows = depts.map(
+          (d: any) =>
+            `"${d.department_id}","${d.department_name}","${d.school}",${d.total_events},${d.active_members},${d.saves_count},${d.posts_count}`
+        );
+        triggerDownload(slug, [header, ...rows].join('\n'));
+        return;
+      }
+      if (reportKey === 'collaboration') {
+        const matrix = await api.getAdminCollaboration();
+        const header = 'dept_a,dept_b,shared_interactions';
+        const rows = matrix.map((m: any) => `"${m.dept_a}","${m.dept_b}",${m.shared_interactions}`);
+        triggerDownload(slug, [header, ...rows].join('\n'));
+        return;
+      }
+      const [overview, topics] = await Promise.all([api.getAdminAnalytics(), api.getAdminTopTopics()]);
+      const summary = [
+        `Chanakya University Research Commons Live Export`,
+        `Generated,${new Date().toISOString()}`,
+        `Total Scholarly Papers,${overview.total_scholarly_papers}`,
+        `Active Institutional Members,${overview.active_institutional_members}`,
+        `Library Saves Count,${overview.library_saves_count}`,
+        `Discussions Count,${overview.discussions_count}`,
+        ``,
+        `topic_name,engagement_volume,unique_researchers`,
+        ...topics.map((t: any) => `"${t.topic_name}",${t.engagement_volume},${t.unique_researchers}`),
+      ].join('\n');
+      triggerDownload(slug, summary);
+    } catch {
+      const fallback = `Chanakya University Research Commons Report\nReport Type: ${name}\nGenerated: ${new Date().toISOString()}\nLocal Snapshot: ${papers.length} papers, ${members.length} members, ${posts.length} discussions\nCompliance: DPDP Act 2023 Compliant`;
+      triggerDownload(slug, fallback);
+    } finally {
+      setDownloadingKey(null);
+    }
   };
 
   const reports = [
-    { title: 'Annual Institutional Bibliometrics & Citations (2025–26)', format: 'CSV', size: '240 KB', desc: 'Comprehensive breakdown of all publications across 6 academic schools.' },
-    { title: 'Cross-School Grant Collaboration Matrix', format: 'CSV', size: '128 KB', desc: 'Edge weight analysis of co-authorship between engineering and life sciences.' },
-    { title: 'Student Research Engagement & Collection Statistics', format: 'CSV', size: '412 KB', desc: 'Aggregated reading history velocity and thesis topic bookmark counts.' },
-    { title: 'University Repository Compliance & Open Access Audit', format: 'CSV', size: '94 KB', desc: 'ORCID, DOI, and arXiv indexing completeness audit.' },
+    { key: 'departments', title: 'Annual Institutional Bibliometrics & Department Matrix (2025–26)', format: 'CSV (DuckDB Star Join)', desc: 'Live departmental research volume, member participation, saves, and discussion breakdowns across Chanakya schools.' },
+    { key: 'collaboration', title: 'Cross-School Grant & Citation Collaboration Matrix', format: 'CSV (Co-Occurrence)', desc: 'Edge weight analysis of cross-department interactions derived from DuckDB fact tables.' },
+    { key: 'duckdb', title: 'Student Research Engagement & Warehouse Event Telemetry', format: 'CSV (DuckDB Gold)', desc: 'Full aggregated DuckDB OLAP warehouse export grouped by department_id and event_type.' },
+    { key: 'overview', title: 'University Repository Overview & Top Research Topics', format: 'CSV (Live Overview)', desc: 'Real-time institutional KPI summary paired with top active university research themes.' },
   ];
 
   return (
@@ -756,16 +858,16 @@ export const AdminReportsPage: React.FC = () => {
           Institutional Research Reports & Exports (ADMIN-04)
         </h1>
         <p className="text-xs text-chanakya-slate">
-          Generate client-side analytical reports for accreditation reviews (NAAC, NIRF) and internal university senate meetings.
+          Export live DuckDB Star-Schema analytical reports for accreditation reviews (NAAC, NIRF) and senate briefings.
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {reports.map((rep) => (
-          <div key={rep.title} className="p-5 rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border space-y-3 shadow-card flex flex-col justify-between">
+          <div key={rep.key} className="p-5 rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border space-y-3 shadow-card flex flex-col justify-between">
             <div className="space-y-1.5">
               <span className="font-mono text-[10px] font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded">
-                {rep.format} · {rep.size}
+                {rep.format}
               </span>
               <h3 className="font-serif font-bold text-base text-chanakya-navy dark:text-white">
                 {rep.title}
@@ -777,11 +879,12 @@ export const AdminReportsPage: React.FC = () => {
 
             <div className="pt-2 flex justify-end">
               <button
-                onClick={() => handleDownload(rep.title)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light dark:bg-chanakya-gold dark:text-chanakya-navy shadow-xs"
+                onClick={() => handleDownload(rep.key, rep.title)}
+                disabled={downloadingKey === rep.key}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light dark:bg-chanakya-gold dark:text-chanakya-navy shadow-xs disabled:opacity-60"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Export Report (ADMIN-04)</span>
+                <span>{downloadingKey === rep.key ? 'Querying DuckDB...' : 'Export Live Report (ADMIN-04)'}</span>
               </button>
             </div>
           </div>

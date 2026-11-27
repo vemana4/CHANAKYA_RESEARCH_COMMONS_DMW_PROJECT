@@ -255,6 +255,22 @@ class ApiService {
     });
   }
 
+  async ingestBatchPapers(query: string = 'graph neural networks', limitPerSource: number = 5) {
+    const qs = new URLSearchParams({
+      query,
+      limit_per_source: limitPerSource.toString(),
+    });
+    return this.request<{
+      status: string;
+      newly_ingested: number;
+      silver_count: number;
+      merged_duplicates: number;
+      quality_score: number;
+    }>(`/papers/ingest-batch?${qs.toString()}`, {
+      method: 'POST',
+    });
+  }
+
   // --- Photo & Image Upload (Cloudflare R2 / Local) ---
   async uploadPostImage(file: File, caption?: string): Promise<{ url: string; id: string; filename: string; size: number; width?: number; height?: number; caption?: string }> {
     const formData = new FormData();

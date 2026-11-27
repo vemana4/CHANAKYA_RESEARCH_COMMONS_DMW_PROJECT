@@ -1,7 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { PostCard } from '../../components/posts/PostCard';
+import { api } from '../../services/api';
+import { CommunityPost } from '../../types';
 import { 
   MessagesSquare, 
   PlusCircle, 
@@ -19,22 +21,72 @@ import {
 
 export const CommunityPage: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const { posts, currentUser } = useAppStore();
+  const { posts, currentUser, followedTopics } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'all' | 'following' | 'popular' | 'saved'>('all');
   const [selectedTag, setSelectedTag] = useState<string>('all');
   const [searchFilter, setSearchFilter] = useState('');
+  const [liveFeedPosts, setLiveFeedPosts] = useState<CommunityPost[] | null>(null);
+
+  useEffect(() => {
+    if (activeTab === 'saved') {
+      setLiveFeedPosts(null);
+      return;
+    }
+    let active = true;
+    const feedMode: 'personalized' | 'following' | 'popular' =
+      activeTab === 'following' ? 'following' : activeTab === 'popular' ? 'popular' : 'personalized';
+    api
+      .getPosts(feedMode)
+      .then((rows) => {
+        if (!active || !Array.isArray(rows) || rows.length === 0) return;
+        const mapped: CommunityPost[] = rows.map((r: any) => ({
+          id: r.id,
+          authorId: r.author_id || r.author?.id || 'usr-faculty-001',
+          authorName: r.authorName || r.author?.name || 'Chanakya Scholar',
+          authorRole: r.authorRole || r.author?.role || 'researcher',
+          authorDept: r.authorDept || r.author?.department || 'Computer Science & Engineering',
+          authorAvatar: r.authorAvatar || '',
+          school: r.school || 'School of Engineering',
+          createdAt: r.createdAt || r.created_at || 'Recent',
+          title: r.title || '',
+          content: r.content || '',
+          contentType: r.contentType || 'discussion',
+          tags: Array.isArray(r.tags) ? r.tags : [],
+          images: r.images || [],
+          attachedPaperId: r.attached_paper_id || r.attachedPaperId,
+          externalLink: r.external_link || r.externalLink,
+          upvotes: Number(r.upvotes || 0),
+          hasUpvoted: Array.isArray(r.upvoted_by) && currentUser ? r.upvoted_by.includes(currentUser.id) : false,
+          comments: Array.isArray(r.comments) ? r.comments : [],
+        }));
+        setLiveFeedPosts(mapped);
+      })
+      .catch(() => {
+        if (active) setLiveFeedPosts(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, currentUser?.id, followedTopics.length]);
+
+  const sourcePosts = useMemo(() => {
+    if (activeTab === 'saved' || !liveFeedPosts || liveFeedPosts.length === 0) {
+      return posts;
+    }
+    return liveFeedPosts;
+  }, [activeTab, liveFeedPosts, posts]);
 
   // Extract all unique tags
   const allTags = useMemo(() => {
     const set = new Set<string>();
-    posts.forEach(p => p.tags.forEach(t => set.add(t)));
+    sourcePosts.forEach(p => p.tags.forEach(t => set.add(t)));
     return Array.from(set);
-  }, [posts]);
+  }, [sourcePosts]);
 
   // Filtered posts
   const filteredPosts = useMemo(() => {
-    return posts.filter((post) => {
+    return sourcePosts.filter((post) => {
       const matchesSearch = !searchFilter || 
         post.title.toLowerCase().includes(searchFilter.toLowerCase()) ||
         post.content.toLowerCase().includes(searchFilter.toLowerCase()) ||
@@ -42,8 +94,8 @@ export const CommunityPage: React.FC = () => {
 
       const matchesTag = selectedTag === 'all' || post.tags.includes(selectedTag);
 
-      if (activeTab === 'following') {
-        // Filter posts from followed faculty or scholars
+      if (activeTab === 'following' && (!liveFeedPosts || liveFeedPosts.length === 0)) {
+        // Offline fallback filter when backend feed is unavailable
         return matchesSearch && matchesTag && (post.authorRole === 'faculty' || post.authorRole === 'researcher');
       }
       if (activeTab === 'popular') {
@@ -56,9 +108,9 @@ export const CommunityPage: React.FC = () => {
       return matchesSearch && matchesTag;
     }).sort((a, b) => {
       if (activeTab === 'popular') return b.upvotes - a.upvotes;
-      return 0; // default latest
+      return 0; // preserve backend personalized ranking or latest order
     });
-  }, [posts, searchFilter, selectedTag, activeTab]);
+  }, [sourcePosts, liveFeedPosts, searchFilter, selectedTag, activeTab]);
 
   return (
     <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">

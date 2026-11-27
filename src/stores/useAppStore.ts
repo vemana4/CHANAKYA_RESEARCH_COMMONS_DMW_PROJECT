@@ -40,6 +40,7 @@ interface AppState {
   conversations: AssistantConversation[];
   activeConversationId: string;
   announcements: UniversityAnnouncement[];
+  followedTopics: string[];
 }
 
 const STORAGE_KEYS = {
@@ -55,6 +56,7 @@ const STORAGE_KEYS = {
   CONVERSATIONS: 'crc_conversations',
   ACTIVE_CONV: 'crc_active_conv',
   ANNOUNCEMENTS: 'crc_announcements',
+  FOLLOWED_TOPICS: 'crc_followed_topics',
 };
 
 // Safe JSON parser
@@ -106,6 +108,7 @@ let globalState: AppState = {
   conversations: getStorage<AssistantConversation[]>(STORAGE_KEYS.CONVERSATIONS, MOCK_CONVERSATIONS),
   activeConversationId: getStorage<string>(STORAGE_KEYS.ACTIVE_CONV, 'conv-1'),
   announcements: getStorage<UniversityAnnouncement[]>(STORAGE_KEYS.ANNOUNCEMENTS, OFFICIAL_ANNOUNCEMENTS),
+  followedTopics: getStorage<string[]>(STORAGE_KEYS.FOLLOWED_TOPICS, []),
 };
 
 function notifyListeners() {
@@ -118,7 +121,7 @@ async function hydrateFromBackend() {
   if (hasHydrated) return;
   hasHydrated = true;
   try {
-    const livePapers = await api.getPapers({ limit: 200 });
+    const livePapers = await api.getPapers({ limit: 600 });
     if (livePapers && livePapers.length > 0) {
       const mapped: ResearchPaper[] = livePapers.map((p) => ({
         id: p.id,
@@ -323,18 +326,43 @@ export function useAppStore() {
     }
   };
 
-  const addPaper = (paper: Omit<ResearchPaper, 'id' | 'savedByCount' | 'addedDate'>) => {
+  const addPaper = (paper: Omit<ResearchPaper, 'id' | 'savedByCount' | 'addedDate'> & { id?: string; savedByCount?: number }) => {
+    const newId = paper.id || `paper-${Date.now()}`;
+    const existingIdx = globalState.papers.findIndex((p) => p.id === newId);
     const newPaper: ResearchPaper = {
       ...paper,
-      id: `paper-${Date.now()}`,
-      savedByCount: 1,
+      id: newId,
+      savedByCount: paper.savedByCount ?? 1,
       isSaved: true,
       addedDate: new Date().toISOString().split('T')[0],
     };
-    globalState.papers = [newPaper, ...globalState.papers];
+    if (existingIdx >= 0) {
+      globalState.papers = globalState.papers.map((p) => (p.id === newId ? { ...p, ...newPaper } : p));
+    } else {
+      globalState.papers = [newPaper, ...globalState.papers];
+    }
     setStorage(STORAGE_KEYS.PAPERS, globalState.papers);
     notifyListeners();
     return newPaper;
+  };
+
+  const toggleFollowTopic = (topic: string) => {
+    const cleanTopic = topic.trim();
+    if (!cleanTopic) return;
+    const isFollowed = globalState.followedTopics.some((t) => t.toLowerCase() === cleanTopic.toLowerCase());
+    if (isFollowed) {
+      globalState.followedTopics = globalState.followedTopics.filter((t) => t.toLowerCase() !== cleanTopic.toLowerCase());
+      if (api.getToken()) {
+        api.unfollowTopic(cleanTopic).catch(() => {});
+      }
+    } else {
+      globalState.followedTopics = [...globalState.followedTopics, cleanTopic];
+      if (api.getToken()) {
+        api.followTopic(cleanTopic).catch(() => {});
+      }
+    }
+    setStorage(STORAGE_KEYS.FOLLOWED_TOPICS, globalState.followedTopics);
+    notifyListeners();
   };
 
   const toggleFollowMember = (memberId: string) => {
@@ -896,6 +924,7 @@ export function useAppStore() {
     toggleSavePaper,
     updatePaperNotes,
     addPaper,
+    toggleFollowTopic,
     toggleFollowMember,
     toggleUpvotePost,
     toggleSavePost,

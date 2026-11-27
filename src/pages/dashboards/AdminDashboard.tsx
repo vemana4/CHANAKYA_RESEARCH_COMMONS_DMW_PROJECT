@@ -52,6 +52,7 @@ export const AdminDashboard: React.FC = () => {
     remote_reachable?: boolean;
   } | null>(null);
   const [isSyncingR2, setIsSyncingR2] = useState(false);
+  const [isIngestingBatch, setIsIngestingBatch] = useState(false);
   const [r2SyncFeedback, setR2SyncFeedback] = useState<string | null>(null);
 
   useEffect(() => {
@@ -110,6 +111,22 @@ export const AdminDashboard: React.FC = () => {
       setR2SyncFeedback(err?.message || 'Storage sync requires an active admin backend session.');
     } finally {
       setIsSyncingR2(false);
+    }
+  };
+
+  const handleBatchScholarlyIngest = async () => {
+    setIsIngestingBatch(true);
+    setR2SyncFeedback(null);
+    try {
+      const res = await api.ingestBatchPapers('graph neural networks', 3);
+      setR2SyncFeedback(
+        `Bronze -> Silver -> Gold complete: +${res.newly_ingested} new papers · Silver=${res.silver_count} · Merged Duplicates=${res.merged_duplicates} · Completeness=${res.quality_score}%`
+      );
+      api.getAdminAnalytics().then((d) => setLiveOverview(d)).catch(() => {});
+    } catch (err: any) {
+      setR2SyncFeedback(err?.message || 'Batch ingestion requires an active admin session.');
+    } finally {
+      setIsIngestingBatch(false);
     }
   };
 
@@ -894,14 +911,25 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          <button
-            onClick={handleSyncLakehouseToR2}
-            disabled={isSyncingR2}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-chanakya-navy hover:bg-chanakya-navy-light text-white dark:bg-chanakya-gold dark:text-chanakya-navy text-xs font-semibold transition-all disabled:opacity-60"
-          >
-            <UploadCloud className="w-4 h-4" />
-            <span>{isSyncingR2 ? 'Syncing Parquet & Backup...' : 'Sync Gold Parquet to R2'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleBatchScholarlyIngest}
+              disabled={isIngestingBatch}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-chanakya-navy/30 bg-white hover:bg-chanakya-soft-grey text-chanakya-navy dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs font-semibold transition-all disabled:opacity-60"
+            >
+              <FileText className="w-4 h-4 text-chanakya-blue" />
+              <span>{isIngestingBatch ? 'Ingesting arXiv & OpenAlex...' : 'Sync Scholarly Batch (F4)'}</span>
+            </button>
+
+            <button
+              onClick={handleSyncLakehouseToR2}
+              disabled={isSyncingR2}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-chanakya-navy hover:bg-chanakya-navy-light text-white dark:bg-chanakya-gold dark:text-chanakya-navy text-xs font-semibold transition-all disabled:opacity-60"
+            >
+              <UploadCloud className="w-4 h-4" />
+              <span>{isSyncingR2 ? 'Syncing Parquet & Backup...' : 'Sync Gold Parquet to R2'}</span>
+            </button>
+          </div>
         </div>
 
         {r2SyncFeedback && (

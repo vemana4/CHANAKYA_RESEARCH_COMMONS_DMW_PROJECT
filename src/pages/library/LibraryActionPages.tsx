@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { UNIVERSITY_SCHOOLS } from '../../mock-data';
 import { PaperCard } from '../../components/papers/PaperCard';
+import { api } from '../../services/api';
 import { 
   PlusCircle, 
   FileUp, 
@@ -239,31 +240,56 @@ export const ImportPaperPage: React.FC = () => {
   const navigate = useNavigate();
   const { addPaper } = useAppStore();
 
-  const [inputVal, setInputVal] = useState('10.1109/TKDE.2025.1049281');
+  const [inputVal, setInputVal] = useState('2501.08942');
   const [resolvedPaper, setResolvedPaper] = useState<any>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleResolve = (e: React.FormEvent) => {
+  const handleResolve = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!inputVal.trim()) return;
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    setErrorMsg(null);
+    setStatusMessage(null);
+    try {
+      const res = await api.importPaper(inputVal.trim());
+      const raw = res?.paper || {};
+      const srcRaw = raw.primary_source || (Array.isArray(raw.sources) && raw.sources[0]) || 'arXiv';
+      const normalizedSource: PaperSource =
+        srcRaw === 'OpenAlex' || srcRaw === 'Semantic Scholar' || srcRaw === 'arXiv' || srcRaw === 'Curated RSS'
+          ? srcRaw
+          : 'University Repository';
+
       setResolvedPaper({
-        title: 'Hierarchical Message Passing on Macromolecular Graphs with Stereochemical Equivariance',
-        authors: ['Dr. Meenakshi Sundaram', 'Dr. Vikramaditya Roy', 'Prof. Harish K. Bhat'],
-        publicationYear: 2025,
-        journalOrConference: 'Nature Machine Intelligence',
-        abstract: 'Macromolecular interactions rely critically on 3D conformational chirality. We formulate stereochemical message passing enforcing SE(3) equivariance, predicting binding free energy profiles across 840 protein-ligand pairs with sub-angstrom precision.',
-        doi: inputVal.includes('10.') ? inputVal : '10.1038/s42256-025-00812-x',
-        arxivId: inputVal.includes('25') ? inputVal : '2502.09182',
-        source: 'arXiv' as PaperSource,
-        keywords: ['SE(3) Equivariance', 'Geometric Deep Learning', 'Molecular Conformations', 'Bioinformatics'],
-        school: 'School of Biosciences' as UniversitySchool,
-        department: 'Computational Genomics & Bioinformatics',
-        primaryTopic: 'Geometric Deep Learning in Omics',
-        citationCount: 16,
+        id: raw.id,
+        title: raw.title || `Scholarly Record (${inputVal.trim()})`,
+        authors: Array.isArray(raw.authors) && raw.authors.length > 0 ? raw.authors : ['External Researcher'],
+        publicationYear: Number(raw.year || 2026),
+        journalOrConference: Array.isArray(raw.sources) && raw.sources.length > 0 ? raw.sources.join(' · ') : srcRaw,
+        abstract: raw.abstract || 'Canonical metadata retrieved from upstream scholarly gateway.',
+        doi: raw.doi || (inputVal.includes('10.') ? inputVal.trim() : undefined),
+        arxivId: !inputVal.includes('10.') ? inputVal.trim().replace(/^arxiv:/i, '') : undefined,
+        source: normalizedSource,
+        sources: Array.isArray(raw.sources) && raw.sources.length > 0 ? raw.sources : [normalizedSource],
+        keywords: Array.isArray(raw.keywords) && raw.keywords.length > 0 ? raw.keywords : ['Scholarly Import', srcRaw],
+        school: 'School of Engineering' as UniversitySchool,
+        department: 'Institutional & Open Access Ingestion',
+        primaryTopic: 'Open Access Preprints',
+        citationCount: Number(raw.citation_count || 0),
+        savedByCount: Number(raw.saved_by_count || 1),
+        url: raw.pdf_url || (raw.doi ? `https://doi.org/${raw.doi}` : undefined),
       });
-    }, 600);
+      setStatusMessage(res?.message || 'Fetched live metadata from upstream API and archived to Bronze lakehouse.');
+    } catch (err: any) {
+      setErrorMsg(
+        err?.message ||
+          'Live DOI/arXiv import requires an active authenticated session and reachable backend API.'
+      );
+      setResolvedPaper(null);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleConfirmImport = () => {
@@ -308,11 +334,17 @@ export const ImportPaperPage: React.FC = () => {
         </div>
       </form>
 
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+          {errorMsg}
+        </div>
+      )}
+
       {resolvedPaper && (
         <div className="p-6 rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border space-y-4 shadow-card animate-fade-in">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
-              Metadata Successfully Extracted
+              {statusMessage || 'Metadata Successfully Extracted'}
             </span>
             <span className="text-xs text-chanakya-slate font-mono">{resolvedPaper.publicationYear}</span>
           </div>

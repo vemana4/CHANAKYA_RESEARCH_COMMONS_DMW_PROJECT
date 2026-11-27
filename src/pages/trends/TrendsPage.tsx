@@ -15,7 +15,9 @@ import {
   BarChart2, 
   Activity, 
   ArrowLeft,
-  ShieldAlert
+  ShieldAlert,
+  Check,
+  Plus
 } from 'lucide-react';
 import { 
   ResponsiveContainer, 
@@ -30,7 +32,10 @@ import {
 
 export const TrendsPage: React.FC = () => {
   const { topic } = useParams<{ topic?: string }>();
-  const { trends, papers, members } = useAppStore();
+  const { trends, papers, members, followedTopics, toggleFollowTopic } = useAppStore();
+
+  const isTopicFollowed = (name: string) =>
+    followedTopics.some((t) => t.toLowerCase() === name.toLowerCase());
 
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d' | '6mo'>('30d');
   const [selectedSchool, setSelectedSchool] = useState<string>('All');
@@ -218,9 +223,22 @@ export const TrendsPage: React.FC = () => {
               </span>
             </div>
 
-            <h2 className="font-serif font-bold text-2xl sm:text-3xl text-chanakya-navy dark:text-white">
-              {activeTrend.name}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-serif font-bold text-2xl sm:text-3xl text-chanakya-navy dark:text-white">
+                {activeTrend.name}
+              </h2>
+              <button
+                onClick={() => toggleFollowTopic(activeTrend.name)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                  isTopicFollowed(activeTrend.name)
+                    ? 'bg-chanakya-gold text-chanakya-navy'
+                    : 'bg-chanakya-navy text-white hover:bg-chanakya-navy-light'
+                }`}
+              >
+                {isTopicFollowed(activeTrend.name) ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                <span>{isTopicFollowed(activeTrend.name) ? 'Following Topic' : 'Follow Topic'}</span>
+              </button>
+            </div>
             <p className="text-xs sm:text-sm text-chanakya-slate leading-relaxed">
               {activeTrend.description}
             </p>
@@ -310,12 +328,26 @@ export const TrendsPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <Link
-                    to={`/trends/${trend.id}`}
-                    className="w-full py-1.5 rounded-lg text-xs font-semibold bg-chanakya-soft-grey dark:bg-slate-800 hover:bg-chanakya-navy hover:text-white dark:hover:bg-chanakya-gold dark:hover:text-chanakya-navy text-center block transition-colors"
-                  >
-                    Inspect Topic Velocity → (TREND-02)
-                  </Link>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to={`/trends/${trend.id}`}
+                      className="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-chanakya-soft-grey dark:bg-slate-800 hover:bg-chanakya-navy hover:text-white dark:hover:bg-chanakya-gold dark:hover:text-chanakya-navy text-center transition-colors"
+                    >
+                      Inspect Topic &rarr;
+                    </Link>
+                    <button
+                      onClick={() => toggleFollowTopic(trend.name)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors border ${
+                        isTopicFollowed(trend.name)
+                          ? 'bg-chanakya-gold/15 text-chanakya-navy dark:text-chanakya-gold border-chanakya-gold'
+                          : 'bg-white dark:bg-slate-800 text-chanakya-slate hover:text-chanakya-navy border-chanakya-border dark:border-slate-700'
+                      }`}
+                      title={isTopicFollowed(trend.name) ? 'Unfollow Topic' : 'Follow Topic in Your Feed'}
+                    >
+                      {isTopicFollowed(trend.name) ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                      <span>{isTopicFollowed(trend.name) ? 'Following' : 'Follow'}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
