@@ -216,6 +216,11 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({ isCurrentP
               <img
                 src={member.avatar}
                 alt={member.name}
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  img.onerror = null;
+                  img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(member.name)}&background=002561&color=fff`;
+                }}
                 className="w-24 h-24 rounded-3xl object-cover border-2 border-chanakya-gold shadow-md"
               />
               {isSelf && (

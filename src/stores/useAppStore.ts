@@ -242,6 +242,45 @@ async function hydrateFromBackend() {
     console.warn('[Hydration] Backend posts fetch skipped, using cached/mock');
   }
 
+  try {
+    const liveMembers = await api.getMembers(300);
+    if (Array.isArray(liveMembers) && liveMembers.length > 0) {
+      const existingMemberMap = new Map(globalState.members.map((m) => [m.id, m]));
+      const mappedMembers: UserProfile[] = liveMembers.map((m: any) => {
+        const existing = existingMemberMap.get(m.id);
+        return {
+          id: m.id,
+          name: m.name || existing?.name || 'Chanakya Scholar',
+          email: m.email || existing?.email || `${m.id}@chanakyauniversity.edu.in`,
+          role: m.role || existing?.role || 'faculty',
+          school: (m.school as UniversitySchool) || existing?.school || 'School of Engineering',
+          department: m.department || existing?.department || 'Computer Science & Engineering',
+          designationOrProgram: m.designation || existing?.designationOrProgram || 'Faculty & Scholar',
+          avatar:
+            m.avatar ||
+            existing?.avatar ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(m.name || 'CU')}&background=002561&color=fff`,
+          bio: m.bio || existing?.bio || `${m.designation || 'Scholar'} · ${m.department || 'Chanakya University'}`,
+          personalWebsite: m.personal_website || existing?.personalWebsite,
+          joinedDate: m.joined_date || existing?.joinedDate || '2026-11-22',
+          researchInterests: Array.isArray(m.research_interests) ? m.research_interests : (existing?.researchInterests || []),
+          publicationCount: Number(m.publications_count ?? existing?.publicationCount ?? 0),
+          citationCount: existing?.citationCount ?? 0,
+          followersCount: Number(m.followers_count ?? existing?.followersCount ?? 0),
+          followingCount: existing?.followingCount ?? 0,
+          isFollowing: existing?.isFollowing ?? false,
+          status: m.status || existing?.status || 'active',
+          isVerified: m.is_verified ?? existing?.isVerified ?? true,
+        };
+      });
+      globalState.members = mappedMembers;
+      setStorage(STORAGE_KEYS.MEMBERS, mappedMembers);
+      notifyListeners();
+    }
+  } catch (e) {
+    console.warn('[Hydration] Backend members fetch skipped, using cached/mock');
+  }
+
   if (api.getToken()) {
     try {
       const me = await api.getMe();

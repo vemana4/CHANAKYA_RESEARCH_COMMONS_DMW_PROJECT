@@ -5,14 +5,14 @@
       "precision_at_10": 0.25,
       "mrr": 0.6421,
       "ndcg_at_10": 0.4569,
-      "mean_latency_ms": 235.34
+      "mean_latency_ms": 232.56
     },
     "hybrid": {
       "precision_at_5": 0.36,
       "precision_at_10": 0.27,
       "mrr": 0.5843,
       "ndcg_at_10": 0.4598,
-      "mean_latency_ms": 56.77
+      "mean_latency_ms": 58.0
     }
   },
   "deduplication": {
@@ -37,19 +37,19 @@
   "recommender": {
     "evaluated_users": 12,
     "popularity_baseline": {
-      "precision_at_5": 0.0,
-      "recall_at_5": 0.0,
-      "ndcg_at_5": 0.0
+      "precision_at_5": 0.0167,
+      "recall_at_5": 0.0278,
+      "ndcg_at_5": 0.0391
     },
     "hybrid_cf_recommender": {
-      "precision_at_5": 0.0833,
-      "recall_at_5": 0.1389,
-      "ndcg_at_5": 0.1109
+      "precision_at_5": 0.1,
+      "recall_at_5": 0.1667,
+      "ndcg_at_5": 0.1578
     },
     "association_rules": {
       "rules_evaluated": 50,
-      "mean_lift": 2.658,
-      "mean_confidence": 0.772
+      "mean_lift": 2.884,
+      "mean_confidence": 0.695
     }
   },
   "anomalies_and_trends": {
@@ -78,12 +78,12 @@
   "warehouse": {
     "star_join_department_rows": 6,
     "star_join_matched_names": true,
-    "olap_l2_topics_dept_cse": 9,
+    "olap_l2_topics_dept_cse": 8,
     "olap_l3_members_rag": 20,
-    "dept_query_ms": 3.99,
-    "olap_drilldown_ms": 2.85,
-    "csv_export_bytes": 678,
-    "csv_export_ms": 1.54,
+    "dept_query_ms": 4.55,
+    "olap_drilldown_ms": 4.06,
+    "csv_export_bytes": 697,
+    "csv_export_ms": 1.89,
     "bronze_artifacts": 146,
     "silver_parquet_exists": true,
     "gold_parquet_files": 6

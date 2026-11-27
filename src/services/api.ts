@@ -388,6 +388,10 @@ class ApiService {
   }
 
   // --- Administrator User Control & Deletion ---
+  async getMembers(limit: number = 300) {
+    return this.request<any[]>(`/users?limit=${limit}`);
+  }
+
   async deleteUser(userId: string) {
     return this.request<{ status: string; message: string }>(`/users/${userId}`, {
       method: 'DELETE',

@@ -59,8 +59,11 @@ class OperationalDatabase:
                 resp = client.get(f"{settings.SUPABASE_URL}/rest/v1/users?select=*&limit=1000", headers=self.supabase_headers)
                 if resp.status_code == 200:
                     for u in resp.json():
-                        if u.get("id") and u.get("email"):
-                            self.users[u["id"]] = u
+                        uid = u.get("id", "")
+                        if uid.startswith("usr-synth-") and u.get("role") in ("faculty", "researcher"):
+                            continue
+                        if uid and u.get("email"):
+                            self.users[uid] = u
                 # Papers
                 resp = client.get(f"{settings.SUPABASE_URL}/rest/v1/papers?select=*&limit=1000", headers=self.supabase_headers)
                 if resp.status_code == 200:
@@ -80,7 +83,9 @@ class OperationalDatabase:
                 resp = client.get(f"{settings.SUPABASE_URL}/rest/v1/profiles?select=*&limit=500", headers=self.supabase_headers)
                 if resp.status_code == 200:
                     for prof in resp.json():
-                        uid = prof.get("user_id")
+                        uid = prof.get("user_id", "")
+                        if uid.startswith("usr-synth-") and prof.get("role") in ("faculty", "researcher"):
+                            continue
                         if uid:
                             existing_prof = self.profiles.get(uid, {})
                             self.profiles[uid] = {**existing_prof, **{k: v for k, v in prof.items() if v is not None}}

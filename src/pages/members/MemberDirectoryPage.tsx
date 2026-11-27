@@ -1,8 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { RoleBadge } from '../../components/common/RoleBadge';
+import { api } from '../../services/api';
 import { UNIVERSITY_SCHOOLS, OFFICIAL_FACULTY_DIRECTORY } from '../../mock-data';
+import { FacultyProfile, UniversitySchool } from '../../types';
 import { 
   Users, 
   Search, 
@@ -26,6 +28,41 @@ export const MemberDirectoryPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [schoolFilter, setSchoolFilter] = useState<string>('all');
+  const [liveFaculty, setLiveFaculty] = useState<FacultyProfile[]>(OFFICIAL_FACULTY_DIRECTORY);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getFacultyDirectory()
+      .then((rows) => {
+        if (!active || !Array.isArray(rows) || rows.length === 0) return;
+        const mapped: FacultyProfile[] = rows.map((f: any) => ({
+          id: f.id,
+          fullName: f.full_name || f.fullName || 'Faculty Member',
+          schoolId: f.school_id || f.schoolId || 'school-ahss',
+          schoolName: (f.school_name || f.schoolName || 'School of Arts, Humanities and Social Sciences') as UniversitySchool,
+          departmentId: f.department_id || f.departmentId || 'dept-cse',
+          departmentName: f.department_name || f.departmentName || 'Interdisciplinary Studies',
+          designation: f.designation || 'Faculty Member',
+          qualifications: f.qualifications || 'Chanakya University Faculty',
+          academicAffiliations: f.academic_affiliations || f.academicAffiliations || 'Chanakya University',
+          researchAreas: Array.isArray(f.research_areas) ? f.research_areas : (f.researchAreas || []),
+          profileUrl: f.profile_url || f.profileUrl || 'https://chanakyauniversity.edu.in/faculty/',
+          photoUrl:
+            f.photo_url ||
+            f.photoUrl ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(f.full_name || 'CU')}&background=002561&color=fff`,
+          sourceUrl: f.source_url || f.sourceUrl || 'https://chanakyauniversity.edu.in/faculty/',
+          lastVerifiedAt: f.last_verified_at || f.lastVerifiedAt || '2026-11-27',
+          verificationStatus: 'VERIFIED_OFFICIAL',
+        }));
+        setLiveFaculty(mapped);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredMembers = useMemo(() => {
     return members.filter((m) => {
@@ -42,7 +79,7 @@ export const MemberDirectoryPage: React.FC = () => {
   }, [members, query, roleFilter, schoolFilter]);
 
   const filteredFaculty = useMemo(() => {
-    return OFFICIAL_FACULTY_DIRECTORY.filter((f) => {
+    return liveFaculty.filter((f) => {
       const matchesQuery = !query || 
         f.fullName.toLowerCase().includes(query.toLowerCase()) ||
         f.departmentName.toLowerCase().includes(query.toLowerCase()) ||
@@ -52,7 +89,7 @@ export const MemberDirectoryPage: React.FC = () => {
       const matchesSchool = schoolFilter === 'all' || f.schoolName === schoolFilter;
       return matchesQuery && matchesSchool;
     });
-  }, [query, schoolFilter]);
+  }, [liveFaculty, query, schoolFilter]);
 
   return (
     <div className="space-y-6 animate-fade-in max-w-6xl mx-auto">
@@ -98,7 +135,7 @@ export const MemberDirectoryPage: React.FC = () => {
           }`}
         >
           <Building2 className="w-4 h-4" />
-          <span>Verified University Faculty Directory ({OFFICIAL_FACULTY_DIRECTORY.length})</span>
+          <span>Verified University Faculty Directory ({liveFaculty.length})</span>
         </button>
       </div>
 
@@ -165,6 +202,11 @@ export const MemberDirectoryPage: React.FC = () => {
                   <img
                     src={f.photoUrl}
                     alt={f.fullName}
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      img.onerror = null;
+                      img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(f.fullName)}&background=002561&color=fff`;
+                    }}
                     className="w-14 h-14 rounded-2xl object-cover border border-chanakya-border dark:border-slate-700 shrink-0 shadow-xs"
                   />
                   <div className="min-w-0">
@@ -231,6 +273,11 @@ export const MemberDirectoryPage: React.FC = () => {
                   <img
                     src={member.avatar}
                     alt={member.name}
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      img.onerror = null;
+                      img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(member.name)}&background=002561&color=fff`;
+                    }}
                     className="w-14 h-14 rounded-2xl object-cover border border-chanakya-border dark:border-slate-700 shrink-0 shadow-xs"
                   />
                   <div className="min-w-0">

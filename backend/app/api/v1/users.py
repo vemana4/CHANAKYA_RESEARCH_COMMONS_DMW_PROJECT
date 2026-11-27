@@ -31,7 +31,7 @@ def list_members(
     role: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    limit: int = 100
+    limit: int = 300
 ):
     results = []
     for u_id, prof in db.profiles.items():
@@ -47,15 +47,22 @@ def list_members(
             continue
         
         followers = len(db.follows.get(u_id, set()))
+        name = prof.get("name", "Scholar")
+        avatar = prof.get("avatar") or prof.get("avatar_url") or ""
+        if not avatar or "unsplash.com" in avatar:
+            from urllib.parse import quote
+            avatar = f"https://ui-avatars.com/api/?name={quote(name)}&background=002561&color=fff"
         results.append({
             "id": u_id,
-            "name": prof.get("name", "Scholar"),
+            "name": name,
             "email": user_record.get("email", f"{u_id}@chanakyauniversity.edu.in"),
             "role": u_role,
             "school": prof.get("school", "School of Biosciences"),
             "department": prof.get("department", "General Academics"),
             "designation": prof.get("designation", "Scholar"),
-            "avatar": prof.get("avatar") or "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250",
+            "bio": prof.get("bio", ""),
+            "personal_website": prof.get("personal_website", ""),
+            "avatar": avatar,
             "research_interests": prof.get("research_interests", []),
             "followers_count": followers,
             "publications_count": prof.get("publications_count", 0),

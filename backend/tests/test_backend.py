@@ -366,20 +366,20 @@ def test_official_chanakya_university_endpoints():
     faculty_res = client.get("/api/v1/university/faculty-directory")
     assert faculty_res.status_code == 200
     faculty = faculty_res.json()
-    assert len(faculty) >= 15
-    fac_names = [f["full_name"] for f in faculty]
-    assert "Prof. H. S. Subramanya" in fac_names
-    assert "Prof. Dileep Prabhakar Jatkar" in fac_names
-    assert "Prof. Shobana Padmanabhan" in fac_names
-    assert "Prof. Rajendra Bandi" in fac_names
-    assert "Prof. Chetan Basavaraj Singai" in fac_names
-    assert "Prof. Sandeep Nair" in fac_names
+    assert len(faculty) >= 150
+    joined_names = " | ".join(f["full_name"] for f in faculty)
+    assert "Subramanya" in joined_names
+    assert "Dileep Prabhakar Jatkar" in joined_names
+    assert "Shobana Padmanabhan" in joined_names
+    assert "Rajendra Bandi" in joined_names
+    assert "Chetan Basavaraj Singai" in joined_names
+    assert "Sandeep Nair" in joined_names
 
     # 6. Search Faculty
-    search_res = client.get("/api/v1/university/faculty-directory?search=Crystallography")
+    search_res = client.get("/api/v1/university/faculty-directory?search=Structural")
     assert search_res.status_code == 200
     assert len(search_res.json()) >= 1
-    assert any("Crystallography" in str(f["research_areas"]) for f in search_res.json())
+    assert any("Structural" in str(f["research_areas"]) for f in search_res.json())
 
 def test_admin_user_deletion_and_controls():
     # 1. Login as Admin

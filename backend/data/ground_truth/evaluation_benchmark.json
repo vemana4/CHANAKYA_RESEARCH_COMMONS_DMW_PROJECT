@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-27T18:28:08.350890+00:00",
+  "generated_at": "2026-11-27T18:44:31.526431+00:00",
   "corpus_size": 797,
   "search_queries": [
     {
@@ -542,22 +542,22 @@
         "paper-arxiv-0708.2496v1",
         "paper-arxiv-1012.4674v4",
         "paper-arxiv-1303.0042v1",
-        "paper-arxiv-2503.17371v2",
-        "paper-arxiv-2307.02470v1",
+        "paper-arxiv-2008.01035v1",
         "paper-arxiv-1802.03286v1",
-        "paper-arxiv-1703.08813v1",
-        "paper-arxiv-2403.14671v2",
-        "paper-arxiv-2110.13306v1",
-        "paper-arxiv-2307.10492v1",
-        "paper-arxiv-2006.09846v1",
-        "paper-arxiv-1902.04489v3",
+        "paper-arxiv-1907.04937v1",
+        "paper-arxiv-2410.04737v1",
+        "paper-arxiv-1710.05204v2",
+        "paper-arxiv-2503.14195v1",
+        "paper-arxiv-2012.10386v1",
         "paper-arxiv-2401.03894v2",
-        "paper-arxiv-2010.12569v1"
+        "paper-arxiv-1412.3037v2",
+        "paper-arxiv-2307.02470v1",
+        "paper-arxiv-2110.13306v1"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-2110.02311v2",
-        "paper-arxiv-2406.15482v1",
-        "paper-arxiv-2308.00065v1"
+        "paper-arxiv-2010.12569v1",
+        "paper-arxiv-2201.10123v1",
+        "paper-arxiv-1801.08007v2"
       ]
     },
     {
@@ -567,22 +567,22 @@
         "paper-arxiv-0708.2496v1",
         "paper-arxiv-1012.4674v4",
         "paper-arxiv-1303.0042v1",
-        "paper-arxiv-1802.03286v1",
-        "paper-arxiv-2012.10386v1",
-        "paper-arxiv-2307.10492v1",
-        "paper-arxiv-2307.02470v1",
-        "paper-arxiv-2503.17371v2",
         "paper-arxiv-2308.00065v1",
-        "paper-arxiv-2109.08197v3",
-        "paper-arxiv-1902.04489v3",
-        "paper-arxiv-1807.06510v5",
+        "paper-arxiv-2401.03894v2",
+        "paper-arxiv-2403.14671v2",
         "paper-arxiv-2406.15482v1",
-        "paper-arxiv-2211.00355v1"
+        "paper-arxiv-1806.04235v1",
+        "paper-arxiv-2209.02852v1",
+        "paper-arxiv-1412.3037v2",
+        "paper-arxiv-2005.11257v2",
+        "paper-arxiv-2411.14435v1",
+        "paper-arxiv-2307.02470v1",
+        "paper-arxiv-2112.04368v1"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-1806.04235v1",
-        "paper-arxiv-2010.12569v1",
-        "paper-arxiv-2006.04029v1"
+        "paper-arxiv-2010.14374v3",
+        "paper-arxiv-2201.10123v1",
+        "paper-arxiv-1907.07908v4"
       ]
     },
     {
@@ -592,22 +592,22 @@
         "paper-arxiv-0708.2496v1",
         "paper-arxiv-1012.4674v4",
         "paper-arxiv-1303.0042v1",
-        "paper-arxiv-2012.10386v1",
-        "paper-arxiv-2410.04737v1",
-        "paper-arxiv-1710.05204v2",
-        "paper-arxiv-2409.16098v2",
-        "paper-arxiv-1801.08007v2",
+        "paper-arxiv-2008.01035v1",
+        "paper-arxiv-2404.18029v2",
+        "paper-arxiv-2502.16767v1",
         "paper-arxiv-1703.08813v1",
-        "paper-arxiv-2403.14671v2",
-        "paper-arxiv-1803.09898v4",
-        "paper-arxiv-2406.15482v1",
-        "paper-arxiv-2307.02470v1",
-        "paper-arxiv-2006.04029v1"
+        "paper-arxiv-2307.05639v2",
+        "paper-arxiv-1907.04937v1",
+        "paper-arxiv-2503.14195v1",
+        "paper-arxiv-2006.09846v1",
+        "paper-arxiv-1907.07908v4",
+        "paper-arxiv-1801.08007v2",
+        "paper-arxiv-2403.14671v2"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-2502.16767v1",
-        "paper-arxiv-2006.09846v1",
-        "paper-arxiv-2110.13306v1"
+        "paper-arxiv-2211.00355v1",
+        "paper-arxiv-2401.03894v2",
+        "paper-arxiv-2010.12569v1"
       ]
     },
     {
@@ -617,22 +617,22 @@
         "paper-arxiv-0609027v1",
         "paper-arxiv-1002.5013v1",
         "paper-arxiv-1007.0300v1",
-        "paper-arxiv-2407.20631v2",
-        "paper-arxiv-2003.12400v1",
         "paper-arxiv-2109.02722v2",
-        "paper-arxiv-2502.12675v1",
-        "paper-arxiv-1602.01876v1",
-        "paper-arxiv-2307.02175v2",
-        "paper-arxiv-1112.3867v1",
+        "paper-arxiv-1403.6738v1",
+        "paper-arxiv-2211.04817v1",
+        "paper-arxiv-2307.02174v2",
+        "paper-arxiv-2111.04964v4",
+        "paper-arxiv-1804.03830v1",
+        "paper-arxiv-2110.03478v2",
         "paper-arxiv-1607.04146v2",
-        "paper-arxiv-2303.04034v2",
-        "paper-arxiv-1810.09535v1",
-        "paper-arxiv-2111.11880v1"
+        "paper-arxiv-2106.01768v2",
+        "paper-arxiv-2001.07702v1",
+        "paper-arxiv-2207.07410v1"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-2508.18446v1",
-        "paper-arxiv-2207.07410v1",
-        "paper-arxiv-1812.05965v1"
+        "paper-arxiv-2006.09846v1",
+        "paper-arxiv-2410.10918v1",
+        "paper-arxiv-2407.20631v2"
       ]
     },
     {
@@ -642,22 +642,22 @@
         "paper-arxiv-1612.07593v3",
         "paper-arxiv-1710.05204v2",
         "paper-arxiv-1803.08691v1",
-        "paper-arxiv-1901.06610v2",
-        "paper-arxiv-1909.08191v3",
-        "paper-arxiv-2109.02722v2",
+        "paper-arxiv-1910.07796v1",
+        "paper-arxiv-2012.11740v1",
         "paper-arxiv-2101.02323v1",
-        "paper-arxiv-2102.08991v2",
-        "paper-arxiv-2110.03861v3",
-        "paper-arxiv-2110.03478v2",
+        "paper-arxiv-2110.10780v3",
+        "paper-arxiv-2209.12801v1",
         "paper-arxiv-2007.06081v1",
-        "paper-arxiv-2103.00113v2",
-        "paper-arxiv-2004.02396v1",
-        "paper-arxiv-1910.03081v1"
+        "paper-arxiv-2004.14843v1",
+        "paper-arxiv-1804.03830v1",
+        "paper-arxiv-2108.11670v5",
+        "paper-arxiv-2201.09873v1",
+        "paper-arxiv-2110.03861v3"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-2209.12801v1",
-        "paper-arxiv-2209.14086v2",
-        "paper-arxiv-2107.01994v1"
+        "paper-arxiv-1911.06009v1",
+        "paper-arxiv-2102.08991v2",
+        "paper-arxiv-2201.10123v1"
       ]
     },
     {
@@ -667,22 +667,22 @@
         "paper-arxiv-0609027v1",
         "paper-arxiv-1002.5013v1",
         "paper-arxiv-1007.0300v1",
-        "paper-arxiv-2410.10918v1",
-        "paper-arxiv-2003.12400v1",
-        "paper-arxiv-1605.09303v2",
-        "paper-arxiv-2211.04817v1",
-        "paper-arxiv-2401.05714v1",
-        "paper-arxiv-1112.3867v1",
+        "paper-arxiv-1309.0599v2",
+        "paper-arxiv-2303.04034v2",
+        "paper-arxiv-2307.02174v2",
+        "paper-arxiv-1403.6738v1",
+        "paper-arxiv-2109.02722v2",
         "paper-arxiv-1103.1833v2",
-        "paper-arxiv-2111.11880v1",
-        "paper-arxiv-1607.04146v2",
+        "paper-arxiv-2502.12675v1",
+        "paper-arxiv-2106.01768v2",
+        "paper-arxiv-2101.01303v1",
         "paper-arxiv-2407.20631v2",
-        "paper-arxiv-1602.01876v1"
+        "paper-arxiv-2409.05938v1"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-2103.10667v2",
-        "paper-arxiv-2001.07702v1",
-        "paper-arxiv-1911.02346v1"
+        "paper-arxiv-2404.18021v2",
+        "paper-arxiv-1810.09535v1",
+        "paper-arxiv-2110.03478v2"
       ]
     },
     {
@@ -692,22 +692,22 @@
         "paper-arxiv-0609027v1",
         "paper-arxiv-1002.5013v1",
         "paper-arxiv-1007.0300v1",
+        "paper-arxiv-1810.09535v1",
         "paper-arxiv-2111.11880v1",
-        "paper-arxiv-2410.10918v1",
+        "paper-arxiv-2109.02722v2",
+        "paper-arxiv-1103.1833v2",
+        "paper-arxiv-1605.09303v2",
+        "paper-arxiv-2211.04817v1",
         "paper-arxiv-2307.02174v2",
-        "paper-arxiv-2101.01303v1",
-        "paper-arxiv-2110.03478v2",
-        "paper-arxiv-2508.18446v1",
-        "paper-arxiv-2409.05938v1",
+        "paper-arxiv-1812.05965v1",
         "paper-arxiv-1602.01876v1",
-        "paper-arxiv-1607.06358v2",
-        "paper-arxiv-2307.02175v2",
-        "paper-arxiv-1103.1833v2"
+        "paper-arxiv-1703.08813v1",
+        "paper-arxiv-1904.06375v2"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-1605.09303v2",
         "paper-arxiv-1403.6738v1",
-        "paper-arxiv-2207.07410v1"
+        "paper-arxiv-2001.07702v1",
+        "paper-arxiv-2409.05938v1"
       ]
     },
     {
@@ -717,22 +717,22 @@
         "paper-arxiv-0101048v1",
         "paper-arxiv-0111228v2",
         "paper-arxiv-0111260v1",
-        "paper-arxiv-0204169v2",
-        "paper-arxiv-1503.08426v1",
-        "paper-arxiv-2307.05797v1",
-        "paper-arxiv-1612.07593v3",
-        "paper-arxiv-2110.12102v1",
         "paper-arxiv-1210.5909v3",
-        "paper-arxiv-1802.05517v1",
+        "paper-arxiv-1810.09535v1",
+        "paper-arxiv-1802.03286v1",
+        "paper-arxiv-2110.12102v1",
+        "paper-arxiv-2006.12665v1",
+        "paper-arxiv-2004.13438v2",
+        "paper-arxiv-1910.00742v1",
+        "paper-arxiv-2207.09474v3",
         "paper-arxiv-2105.05338v1",
-        "paper-arxiv-2303.06263v1",
-        "paper-arxiv-1007.0300v1",
-        "paper-arxiv-2207.09474v3"
+        "paper-arxiv-1307.7724v2",
+        "paper-arxiv-1905.09692v3"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-2004.13890v1",
-        "paper-arxiv-1802.03286v1",
-        "paper-arxiv-0710.4339v1"
+        "paper-arxiv-2208.05082v1",
+        "paper-arxiv-1111.0981v1",
+        "paper-arxiv-0508180v2"
       ]
     },
     {
@@ -742,22 +742,22 @@
         "paper-arxiv-0609027v1",
         "paper-arxiv-1002.5013v1",
         "paper-arxiv-1007.0300v1",
-        "paper-arxiv-2305.06769v1",
-        "paper-arxiv-2211.04817v1",
-        "paper-arxiv-1112.3867v1",
-        "paper-arxiv-1607.04146v2",
-        "paper-arxiv-1804.03830v1",
-        "paper-arxiv-1703.08813v1",
         "paper-arxiv-2211.12792v2",
-        "paper-arxiv-2307.02174v2",
         "paper-arxiv-2508.18446v1",
-        "paper-arxiv-2410.10918v1",
-        "paper-arxiv-2502.12675v1"
+        "paper-arxiv-1804.03830v1",
+        "paper-arxiv-1607.06358v2",
+        "paper-arxiv-2109.02722v2",
+        "paper-arxiv-2211.04817v1",
+        "paper-arxiv-1103.1833v2",
+        "paper-arxiv-2407.20631v2",
+        "paper-arxiv-1812.05965v1",
+        "paper-arxiv-1607.04146v2",
+        "paper-arxiv-1605.09303v2"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-1911.02346v1",
-        "paper-arxiv-2008.01035v1",
-        "paper-arxiv-2409.05938v1"
+        "paper-arxiv-1703.08813v1",
+        "paper-arxiv-1112.3867v1",
+        "paper-arxiv-1602.01875v1"
       ]
     },
     {
@@ -767,22 +767,22 @@
         "paper-arxiv-0609027v1",
         "paper-arxiv-1002.5013v1",
         "paper-arxiv-1007.0300v1",
-        "paper-arxiv-1812.05965v1",
-        "paper-arxiv-2008.01035v1",
-        "paper-arxiv-2407.20631v2",
         "paper-arxiv-2111.11880v1",
-        "paper-arxiv-1403.6738v1",
-        "paper-arxiv-2106.01768v2",
-        "paper-arxiv-1103.1833v2",
-        "paper-arxiv-1605.09303v2",
-        "paper-arxiv-2211.04817v1",
         "paper-arxiv-2207.07410v1",
-        "paper-arxiv-2307.02175v2"
+        "paper-arxiv-2106.01768v2",
+        "paper-arxiv-1309.0599v2",
+        "paper-arxiv-1804.03830v1",
+        "paper-arxiv-1812.05965v1",
+        "paper-arxiv-2305.06769v1",
+        "paper-arxiv-2006.09846v1",
+        "paper-arxiv-1607.04146v2",
+        "paper-arxiv-2502.12675v1",
+        "paper-arxiv-2001.07702v1"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-2001.07702v1",
-        "paper-arxiv-2110.03478v2",
-        "paper-arxiv-2502.12675v1"
+        "paper-arxiv-2401.02879v2",
+        "paper-arxiv-2401.05714v1",
+        "paper-arxiv-2508.18446v1"
       ]
     },
     {
@@ -792,20 +792,20 @@
         "paper-arxiv-1612.07593v3",
         "paper-arxiv-1710.05204v2",
         "paper-arxiv-1803.08691v1",
-        "paper-arxiv-2207.02337v1",
-        "paper-arxiv-2201.10123v1",
-        "paper-arxiv-2012.11740v1",
-        "paper-arxiv-1901.06610v2",
-        "paper-arxiv-2111.04964v4",
+        "paper-arxiv-1910.10504v1",
+        "paper-arxiv-2102.08991v2",
         "paper-arxiv-2108.11670v5",
-        "paper-arxiv-2202.11001v1",
         "paper-arxiv-2111.10480v6",
-        "paper-arxiv-2201.09873v1",
-        "paper-arxiv-2005.11257v2",
-        "paper-arxiv-2103.07492v4"
+        "paper-arxiv-2107.05738v1",
+        "paper-arxiv-2209.14086v2",
+        "paper-arxiv-1910.07796v1",
+        "paper-arxiv-1910.03081v1",
+        "paper-arxiv-1810.09535v1",
+        "paper-arxiv-2201.10123v1",
+        "paper-arxiv-1907.09173v2"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-1810.09535v1",
+        "paper-arxiv-2004.02396v1",
         "paper-arxiv-2007.06081v1",
         "paper-arxiv-1804.03830v1"
       ]
@@ -817,22 +817,22 @@
         "paper-arxiv-0609027v1",
         "paper-arxiv-1002.5013v1",
         "paper-arxiv-1007.0300v1",
+        "paper-arxiv-2001.07702v1",
+        "paper-arxiv-1403.6738v1",
+        "paper-arxiv-2106.01768v2",
         "paper-arxiv-2211.04817v1",
-        "paper-arxiv-2407.20631v2",
-        "paper-arxiv-2103.10667v2",
-        "paper-arxiv-2404.18021v2",
-        "paper-arxiv-1602.01875v1",
-        "paper-arxiv-2006.09846v1",
-        "paper-arxiv-2207.07410v1",
+        "paper-arxiv-1103.1833v2",
+        "paper-arxiv-2409.05938v1",
         "paper-arxiv-2305.06769v1",
-        "paper-arxiv-1607.04146v2",
+        "paper-arxiv-2008.01035v1",
+        "paper-arxiv-2401.02879v2",
         "paper-arxiv-2307.02174v2",
-        "paper-arxiv-2101.01303v1"
+        "paper-arxiv-1309.0599v2"
       ],
       "holdout_paper_ids": [
-        "paper-arxiv-2410.10918v1",
-        "paper-arxiv-1810.09535v1",
-        "paper-arxiv-1911.02346v1"
+        "paper-arxiv-2111.04964v4",
+        "paper-arxiv-1904.06375v2",
+        "paper-arxiv-1607.04146v2"
       ]
     }
   ],
@@ -847,7 +847,7 @@
         "tags": [
           "AI"
         ],
-        "created_at": "2026-11-27T18:18:08.350890+00:00"
+        "created_at": "2026-11-27T18:34:31.526431+00:00"
       },
       {
         "id": "eval-spam-b1-1",
@@ -858,7 +858,7 @@
         "tags": [
           "AI"
         ],
-        "created_at": "2026-11-27T18:19:08.350890+00:00"
+        "created_at": "2026-11-27T18:35:31.526431+00:00"
       },
       {
         "id": "eval-spam-b1-2",
@@ -869,7 +869,7 @@
         "tags": [
           "AI"
         ],
-        "created_at": "2026-11-27T18:20:08.350890+00:00"
+        "created_at": "2026-11-27T18:36:31.526431+00:00"
       },
       {
         "id": "eval-spam-b1-3",
@@ -880,7 +880,7 @@
         "tags": [
           "AI"
         ],
-        "created_at": "2026-11-27T18:21:08.350890+00:00"
+        "created_at": "2026-11-27T18:37:31.526431+00:00"
       },
       {
         "id": "eval-spam-b1-4",
@@ -891,7 +891,7 @@
         "tags": [
           "AI"
         ],
-        "created_at": "2026-11-27T18:22:08.350890+00:00"
+        "created_at": "2026-11-27T18:38:31.526431+00:00"
       },
       {
         "id": "eval-spam-b1-5",
@@ -902,7 +902,7 @@
         "tags": [
           "AI"
         ],
-        "created_at": "2026-11-27T18:23:08.350890+00:00"
+        "created_at": "2026-11-27T18:39:31.526431+00:00"
       },
       {
         "id": "eval-spam-kw-1",
@@ -913,7 +913,7 @@
         "tags": [
           "Crypto"
         ],
-        "created_at": "2026-11-27T18:28:08.350890+00:00"
+        "created_at": "2026-11-27T18:44:31.526431+00:00"
       },
       {
         "id": "eval-spam-kw-2",
@@ -924,7 +924,7 @@
         "tags": [
           "Thesis"
         ],
-        "created_at": "2026-11-27T18:28:08.350890+00:00"
+        "created_at": "2026-11-27T18:44:31.526431+00:00"
       },
       {
         "id": "eval-spam-b2-0",
@@ -935,7 +935,7 @@
         "tags": [
           "Grant"
         ],
-        "created_at": "2026-11-27T18:28:08.350890+00:00"
+        "created_at": "2026-11-27T18:44:31.526431+00:00"
       },
       {
         "id": "eval-benign-1",
@@ -946,7 +946,7 @@
         "tags": [
           "Biology"
         ],
-        "created_at": "2026-11-27T18:28:08.350890+00:00"
+        "created_at": "2026-11-27T18:44:31.526431+00:00"
       },
       {
         "id": "eval-benign-2",
@@ -957,7 +957,7 @@
         "tags": [
           "AI"
         ],
-        "created_at": "2026-11-27T18:28:08.350890+00:00"
+        "created_at": "2026-11-27T18:44:31.526431+00:00"
       },
       {
         "id": "eval-benign-3",
@@ -968,7 +968,7 @@
         "tags": [
           "Cryptography"
         ],
-        "created_at": "2026-11-27T18:28:08.350890+00:00"
+        "created_at": "2026-11-27T18:44:31.526431+00:00"
       },
       {
         "id": "eval-benign-4",
@@ -979,7 +979,7 @@
         "tags": [
           "Economics"
         ],
-        "created_at": "2026-11-27T18:28:08.350890+00:00"
+        "created_at": "2026-11-27T18:44:31.526431+00:00"
       }
     ],
     "true_spam_actors": [
