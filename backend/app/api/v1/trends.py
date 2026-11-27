@@ -5,6 +5,7 @@ from app.infrastructure.database.repository import db
 from app.infrastructure.cache.upstash_cache import cache
 from app.core.permissions import require_role, CurrentUser
 from ml.anomaly_detection.trend_detector import TrendAndSpamDetector
+from warehouse.duckdb.warehouse_engine import warehouse
 
 router = APIRouter(prefix="/trends", tags=["F7 Trends & Monitoring"])
 
@@ -24,6 +25,17 @@ def get_trending_topics(limit: int = 10, window_days: int = 30):
     trends = detector.get_trending_topics(limit=limit, window_days=window_days)
     cache.set(cache_key, trends, ttl_seconds=120)
     return trends
+
+@router.get("/analytics")
+def get_trends_analytics(window_days: int = 30, school: str = "All"):
+    cache_key = f"crc:trends:analytics:{window_days}:{school}"
+    cached = cache.get(cache_key)
+    if cached:
+        return cached
+
+    analytics = warehouse.get_trends_analytics(db, window_days=window_days, school=school)
+    cache.set(cache_key, analytics, ttl_seconds=120)
+    return analytics
 
 @router.get("/admin/flags")
 def get_moderation_flags(user: CurrentUser = Depends(require_role(["admin"]))):

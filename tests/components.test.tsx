@@ -8,6 +8,7 @@ import { PostCard, PostCardSkeleton } from '../src/components/posts/PostCard';
 import { PostImageGallery } from '../src/components/posts/PostImageGallery';
 import { ProfilePhotoEditModal } from '../src/components/profile/ProfilePhotoEditModal';
 import { ProfileInsightsCard } from '../src/components/profile/ProfileInsightsCard';
+import { TrendsPage } from '../src/pages/trends/TrendsPage';
 import { UniversityNewsSection } from '../src/components/news/UniversityNewsSection';
 import { ChanakyaSocialFollow, CHANAKYA_OFFICIAL_SOCIAL_LINKS } from '../src/components/common/ChanakyaSocialFollow';
 import { MOCK_MEMBERS, MOCK_PAPERS, MOCK_POSTS } from '../src/mock-data';
@@ -287,5 +288,21 @@ describe('Chanakya UI Components', () => {
     expect(screen.getByText('Show All Metrics')).toBeInTheDocument();
     fireEvent.click(screen.getByText('By Post'));
     expect(screen.getByText(/Post-by-Post Engagement Comparison/i)).toBeInTheDocument();
+  });
+
+  it('renders TrendsPage executive analytics dashboard with filters and charts', () => {
+    render(
+      <BrowserRouter>
+        <TrendsPage />
+      </BrowserRouter>
+    );
+
+    expect(screen.getByText('University Research Trends & Activity')).toBeInTheDocument();
+    expect(screen.getByText('Window Research Events')).toBeInTheDocument();
+    expect(screen.getByText('Temporal Research Activity Trajectory')).toBeInTheDocument();
+    expect(screen.getByText('Engagement Signal Mix')).toBeInTheDocument();
+    expect(screen.getByText('Departmental Output & Activity Benchmark')).toBeInTheDocument();
+    expect(screen.getByText('Topic Velocity & Poisson Z-Score Leaderboard')).toBeInTheDocument();
+    expect(screen.getByLabelText('Filter by School')).toBeInTheDocument();
   });
 });

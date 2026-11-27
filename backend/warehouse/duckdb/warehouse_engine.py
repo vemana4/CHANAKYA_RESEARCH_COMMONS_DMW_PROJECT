@@ -367,6 +367,290 @@ class WarehouseEngine:
         """
         return self._query_dicts(query)
 
+    def get_trends_analytics(
+        self,
+        db_repo,
+        window_days: int = 30,
+        school: str = "All",
+    ) -> Dict[str, Any]:
+        """Compute executive DuckDB warehouse analytics for Research Trends & Activity."""
+        self.ensure_populated(db_repo)
+        days = max(1, min(int(window_days), 180))
+        school_filter = None if not school or school == "All" else school
+
+        anchor_row = self.conn.execute(
+            "SELECT COALESCE(MAX(event_timestamp), NOW()) FROM fact_research_activity"
+        ).fetchone()
+        anchor_ts = anchor_row[0] if anchor_row else datetime.now(timezone.utc)
+        curr_start = anchor_ts - timedelta(days=days)
+        prev_start = anchor_ts - timedelta(days=days * 2)
+
+        where_school = "AND COALESCE(d.school, '') = ?" if school_filter else ""
+        school_params: List[Any] = [school_filter] if school_filter else []
+
+        total_all_row = self.conn.execute(
+            f"""
+            SELECT COUNT(*)
+            FROM fact_research_activity f
+            LEFT JOIN dim_department d ON f.department_id = d.department_id
+            WHERE 1=1 {where_school}
+            """,
+            school_params,
+        ).fetchone()
+        warehouse_total_events = int(total_all_row[0] if total_all_row else 0)
+
+        curr_row = self.conn.execute(
+            f"""
+            SELECT
+                COUNT(*) as total_events,
+                COUNT(DISTINCT f.user_id) as active_scholars,
+                COUNT(DISTINCT f.department_id) as department_count
+            FROM fact_research_activity f
+            LEFT JOIN dim_department d ON f.department_id = d.department_id
+            WHERE f.event_timestamp >= ? {where_school}
+            """,
+            [curr_start, *school_params],
+        ).fetchone()
+        window_events = int(curr_row[0] if curr_row else 0)
+        active_scholars = int(curr_row[1] if curr_row else 0)
+        department_count = int(curr_row[2] if curr_row else 0)
+
+        prev_row = self.conn.execute(
+            f"""
+            SELECT COUNT(*)
+            FROM fact_research_activity f
+            LEFT JOIN dim_department d ON f.department_id = d.department_id
+            WHERE f.event_timestamp >= ? AND f.event_timestamp < ? {where_school}
+            """,
+            [prev_start, curr_start, *school_params],
+        ).fetchone()
+        prev_window_events = int(prev_row[0] if prev_row else 0)
+        events_delta_pct = round(
+            ((window_events - prev_window_events) / max(1, prev_window_events)) * 100.0, 1
+        )
+
+        # Time-series bucket granularity
+        granularity = "day" if days <= 14 else ("week" if days <= 95 else "month")
+        label_fmt = "%b %d" if granularity != "month" else "%b %Y"
+        timeline_rows = self.conn.execute(
+            f"""
+            SELECT
+                DATE_TRUNC('{granularity}', f.event_timestamp) as bucket,
+                SUM(CASE WHEN f.event_type = 'paper_save' THEN 1 ELSE 0 END) as saves,
+                SUM(CASE WHEN f.event_type = 'paper_view' THEN 1 ELSE 0 END) as views,
+                SUM(CASE WHEN f.event_type = 'search' THEN 1 ELSE 0 END) as searches,
+                SUM(CASE WHEN f.event_type = 'post_created' THEN 1 ELSE 0 END) as posts,
+                COUNT(*) as total
+            FROM fact_research_activity f
+            LEFT JOIN dim_department d ON f.department_id = d.department_id
+            WHERE f.event_timestamp >= ? {where_school}
+            GROUP BY 1
+            ORDER BY 1 ASC
+            """,
+            [curr_start, *school_params],
+        ).fetchall()
+        timeline = [
+            {
+                "bucket": r[0].isoformat() if hasattr(r[0], "isoformat") else str(r[0]),
+                "label": r[0].strftime(label_fmt) if hasattr(r[0], "strftime") else str(r[0]),
+                "saves": int(r[1] or 0),
+                "views": int(r[2] or 0),
+                "searches": int(r[3] or 0),
+                "posts": int(r[4] or 0),
+                "total": int(r[5] or 0),
+            }
+            for r in timeline_rows
+        ]
+
+        # Event Mix inside current window
+        mix_rows = self.conn.execute(
+            f"""
+            SELECT
+                f.event_type,
+                COUNT(*) as cnt
+            FROM fact_research_activity f
+            LEFT JOIN dim_department d ON f.department_id = d.department_id
+            WHERE f.event_timestamp >= ? {where_school}
+            GROUP BY f.event_type
+            """,
+            [curr_start, *school_params],
+        ).fetchall()
+        mix_map = {r[0]: int(r[1] or 0) for r in mix_rows}
+        activity_mix = [
+            {"key": "paper_save", "name": "Paper Saves", "value": mix_map.get("paper_save", 0), "color": "#002561"},
+            {"key": "paper_view", "name": "Paper Views", "value": mix_map.get("paper_view", 0), "color": "#1F56AE"},
+            {"key": "search", "name": "Search Queries", "value": mix_map.get("search", 0), "color": "#B89453"},
+            {"key": "post_created", "name": "Discussions", "value": mix_map.get("post_created", 0), "color": "#10B981"},
+        ]
+
+        # School & Department Rankings inside current window
+        dept_rows = self.conn.execute(
+            f"""
+            SELECT
+                f.department_id,
+                COALESCE(d.name, f.department_id) as department_name,
+                COALESCE(d.school, 'Chanakya University') as school,
+                COUNT(*) as total_events,
+                COUNT(DISTINCT f.user_id) as active_members,
+                SUM(CASE WHEN f.event_type = 'paper_save' THEN 1 ELSE 0 END) as saves_count,
+                SUM(CASE WHEN f.event_type = 'paper_view' THEN 1 ELSE 0 END) as views_count,
+                SUM(CASE WHEN f.event_type = 'search' THEN 1 ELSE 0 END) as searches_count,
+                SUM(CASE WHEN f.event_type = 'post_created' THEN 1 ELSE 0 END) as posts_count
+            FROM fact_research_activity f
+            LEFT JOIN dim_department d ON f.department_id = d.department_id
+            WHERE f.event_timestamp >= ? {where_school}
+            GROUP BY f.department_id, d.name, d.school
+            ORDER BY total_events DESC
+            """,
+            [curr_start, *school_params],
+        ).fetchall()
+        max_dept_events = max([int(r[3] or 0) for r in dept_rows] or [1])
+        department_rankings = [
+            {
+                "department_id": r[0],
+                "department_name": r[1],
+                "school": r[2],
+                "total_events": int(r[3] or 0),
+                "active_members": int(r[4] or 0),
+                "saves_count": int(r[5] or 0),
+                "views_count": int(r[6] or 0),
+                "searches_count": int(r[7] or 0),
+                "posts_count": int(r[8] or 0),
+                "engagement_index": max(12, min(100, round((int(r[3] or 0) / max_dept_events) * 100))),
+            }
+            for r in dept_rows
+        ]
+
+        # Cross-Department Collaboration Pairs
+        collab_rows = self.conn.execute(
+            f"""
+            SELECT
+                a1.department_id as dept_a,
+                COALESCE(d1.name, a1.department_id) as dept_a_name,
+                COALESCE(d1.school, 'Chanakya University') as school_a,
+                a2.department_id as dept_b,
+                COALESCE(d2.name, a2.department_id) as dept_b_name,
+                COALESCE(d2.school, 'Chanakya University') as school_b,
+                COUNT(*) as shared_interactions
+            FROM fact_research_activity a1
+            JOIN fact_research_activity a2
+              ON a1.paper_id = a2.paper_id
+             AND a1.department_id < a2.department_id
+             AND a1.paper_id != ''
+            LEFT JOIN dim_department d1 ON a1.department_id = d1.department_id
+            LEFT JOIN dim_department d2 ON a2.department_id = d2.department_id
+            WHERE a1.event_timestamp >= ?
+            {"AND (COALESCE(d1.school, '') = ? OR COALESCE(d2.school, '') = ?)" if school_filter else ""}
+            GROUP BY 1, 2, 3, 4, 5, 6
+            ORDER BY shared_interactions DESC
+            LIMIT 6
+            """,
+            [curr_start, *( [school_filter, school_filter] if school_filter else [] )],
+        ).fetchall()
+        collaboration_pairs = [
+            {
+                "dept_a": r[0],
+                "dept_a_name": r[1],
+                "school_a": r[2],
+                "dept_b": r[3],
+                "dept_b_name": r[4],
+                "school_b": r[5],
+                "shared_interactions": int(r[6] or 0),
+            }
+            for r in collab_rows
+        ]
+
+        # Top Active Contributors in window
+        top_user_rows = self.conn.execute(
+            f"""
+            SELECT
+                f.user_id,
+                COUNT(*) as interactions,
+                SUM(CASE WHEN f.event_type = 'paper_save' THEN 1 ELSE 0 END) as saves,
+                SUM(CASE WHEN f.event_type = 'post_created' THEN 1 ELSE 0 END) as posts
+            FROM fact_research_activity f
+            LEFT JOIN dim_department d ON f.department_id = d.department_id
+            WHERE f.event_timestamp >= ? {where_school}
+            GROUP BY f.user_id
+            ORDER BY interactions DESC
+            LIMIT 8
+            """,
+            [curr_start, *school_params],
+        ).fetchall()
+        top_contributors = []
+        for uid, inter, saves, posts in top_user_rows:
+            prof = db_repo.profiles.get(uid, {})
+            u = db_repo.users.get(uid, {})
+            if not u and not prof:
+                continue
+            top_contributors.append({
+                "id": uid,
+                "name": prof.get("name") or u.get("name") or uid,
+                "role": u.get("role", "member"),
+                "department": prof.get("department", "Chanakya University"),
+                "school": prof.get("school", "Chanakya University"),
+                "avatar": prof.get("avatar_url") or "",
+                "interactions": int(inter or 0),
+                "saves": int(saves or 0),
+                "posts": int(posts or 0),
+            })
+
+        # Paper Corpus Statistics (filtered by school if specified)
+        matching_papers = [
+            p for p in db_repo.papers.values()
+            if not school_filter or school_filter.lower() in str(p.get("school", "")).lower()
+        ]
+        papers_count = len(matching_papers)
+        total_citations = sum(int(p.get("citation_count") or 0) for p in matching_papers)
+        avg_citations = round(total_citations / max(1, papers_count), 1)
+        oa_count = sum(1 for p in matching_papers if p.get("is_open_access") or p.get("pdf_url"))
+        open_access_pct = round((oa_count / max(1, papers_count)) * 100.0, 1)
+
+        source_counts: Dict[str, int] = {}
+        year_counts: Dict[int, Dict[str, int]] = {}
+        for p in matching_papers:
+            src = p.get("primary_source") or "arXiv"
+            source_counts[src] = source_counts.get(src, 0) + 1
+            try:
+                yr = int(p.get("year") or 2025)
+            except (TypeError, ValueError):
+                yr = 2025
+            if 2019 <= yr <= 2027:
+                entry = year_counts.setdefault(yr, {"year": yr, "papers": 0, "citations": 0})
+                entry["papers"] += 1
+                entry["citations"] += int(p.get("citation_count") or 0)
+
+        publication_sources = [
+            {"source": k, "count": v}
+            for k, v in sorted(source_counts.items(), key=lambda x: x[1], reverse=True)[:6]
+        ]
+        publication_years = [year_counts[yr] for yr in sorted(year_counts.keys())]
+
+        return {
+            "summary": {
+                "window_days": days,
+                "school": school_filter or "All",
+                "warehouse_total_events": warehouse_total_events,
+                "window_events": window_events,
+                "prev_window_events": prev_window_events,
+                "events_delta_pct": events_delta_pct,
+                "active_scholars": active_scholars,
+                "total_scholars": len(db_repo.users),
+                "department_count": department_count,
+                "papers_count": papers_count,
+                "total_citations": total_citations,
+                "avg_citations": avg_citations,
+                "open_access_pct": open_access_pct,
+            },
+            "timeline": timeline,
+            "activity_mix": activity_mix,
+            "department_rankings": department_rankings,
+            "collaboration_pairs": collaboration_pairs,
+            "top_contributors": top_contributors[:6],
+            "publication_sources": publication_sources,
+            "publication_years": publication_years,
+        }
+
     def export_lakehouse_parquet(self):
         """Export Star Schema dimensional tables and fact activity to Apache Parquet columnar storage."""
         gold_dir = settings.GOLD_DIR

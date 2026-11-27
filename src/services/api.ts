@@ -484,8 +484,82 @@ class ApiService {
         z_score: number;
         is_spike: boolean;
         status: string;
+        department_reach?: number;
       }>
     >(`/trends?limit=${limit}&window_days=${windowDays}`);
+  }
+
+  async getTrendsAnalytics(windowDays: number = 30, school: string = 'All') {
+    const qs = new URLSearchParams({
+      window_days: String(windowDays),
+      school: school || 'All',
+    });
+    return this.request<{
+      summary: {
+        window_days: number;
+        school: string;
+        warehouse_total_events: number;
+        window_events: number;
+        prev_window_events: number;
+        events_delta_pct: number;
+        active_scholars: number;
+        total_scholars: number;
+        department_count: number;
+        papers_count: number;
+        total_citations: number;
+        avg_citations: number;
+        open_access_pct: number;
+      };
+      timeline: Array<{
+        bucket: string;
+        label: string;
+        saves: number;
+        views: number;
+        searches: number;
+        posts: number;
+        total: number;
+      }>;
+      activity_mix: Array<{
+        key: string;
+        name: string;
+        value: number;
+        color: string;
+      }>;
+      department_rankings: Array<{
+        department_id: string;
+        department_name: string;
+        school: string;
+        total_events: number;
+        active_members: number;
+        saves_count: number;
+        views_count: number;
+        searches_count: number;
+        posts_count: number;
+        engagement_index: number;
+      }>;
+      collaboration_pairs: Array<{
+        dept_a: string;
+        dept_a_name: string;
+        school_a: string;
+        dept_b: string;
+        dept_b_name: string;
+        school_b: string;
+        shared_interactions: number;
+      }>;
+      top_contributors: Array<{
+        id: string;
+        name: string;
+        role: string;
+        department: string;
+        school: string;
+        avatar: string;
+        interactions: number;
+        saves: number;
+        posts: number;
+      }>;
+      publication_sources: Array<{ source: string; count: number }>;
+      publication_years: Array<{ year: number; papers: number; citations: number }>;
+    }>(`/trends/analytics?${qs.toString()}`);
   }
 
   async getAdminModerationFlags() {

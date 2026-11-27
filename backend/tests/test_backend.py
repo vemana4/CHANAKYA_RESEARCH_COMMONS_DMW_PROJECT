@@ -1200,6 +1200,25 @@ def test_v2_silver_parquet_lakehouse_integrity():
     assert all(not pid.startswith("paper-synth-") for pid in db.papers.keys())
 
 
+def test_trends_analytics_endpoint():
+    res = client.get("/api/v1/trends/analytics?window_days=30&school=All")
+    assert res.status_code == 200
+    data = res.json()
+    assert "summary" in data
+    assert data["summary"]["warehouse_total_events"] >= 10000
+    assert len(data["timeline"]) >= 1
+    assert len(data["activity_mix"]) == 4
+    assert len(data["department_rankings"]) >= 1
+    assert "publication_years" in data
+    assert "top_contributors" in data
+
+    school_res = client.get(
+        "/api/v1/trends/analytics?window_days=180&school=School%20of%20Engineering"
+    )
+    assert school_res.status_code == 200
+    assert school_res.json()["summary"]["school"] == "School of Engineering"
+
+
 
 
 
