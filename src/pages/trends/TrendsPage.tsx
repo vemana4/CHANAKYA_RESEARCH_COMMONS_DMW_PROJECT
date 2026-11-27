@@ -49,7 +49,7 @@ interface EnrichedTopicTrend extends TopicTrend {
 }
 
 type TimelineSeriesFilter = 'all' | 'saves' | 'views' | 'searches' | 'posts';
-type StatusFilter = 'all' | 'ACCELERATING' | 'RISING' | 'STEADY';
+type StatusFilter = 'all' | 'HIGH_Z' | 'RISING' | 'STEADY';
 
 export const TrendsPage: React.FC = () => {
   const { topic } = useParams<{ topic?: string }>();
@@ -274,7 +274,11 @@ export const TrendsPage: React.FC = () => {
     const q = searchQuery.trim().toLowerCase();
     return effectiveTrends.filter((t) => {
       const matchesSchool = selectedSchool === 'All' || t.category.toLowerCase().includes(selectedSchool.toLowerCase());
-      const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
+      const matchesStatus =
+        statusFilter === 'all' ||
+        (statusFilter === 'HIGH_Z'
+          ? t.isSpike || t.zScore >= 2.0
+          : t.status === statusFilter);
       const matchesQuery =
         !q ||
         t.name.toLowerCase().includes(q) ||
@@ -317,6 +321,11 @@ export const TrendsPage: React.FC = () => {
 
   const spikeCount = useMemo(
     () => filteredTrends.filter((t) => t.isSpike || t.status === 'ACCELERATING').length,
+    [filteredTrends]
+  );
+
+  const highZCount = useMemo(
+    () => filteredTrends.filter((t) => t.isSpike || t.zScore >= 2.0).length,
     [filteredTrends]
   );
 
@@ -394,13 +403,13 @@ export const TrendsPage: React.FC = () => {
         </div>
 
         {/* Time Window & Export Controls */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
           <div className="inline-flex items-center gap-1 bg-white/10 p-1 rounded-xl backdrop-blur-xs">
             {(['7d', '30d', '90d', '6mo'] as const).map((r) => (
               <button
                 key={r}
                 onClick={() => setTimeRange(r)}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+                className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors ${
                   timeRange === r
                     ? 'bg-emerald-400 text-slate-950 font-bold shadow-xs'
                     : 'text-white/90 hover:bg-white/10'
@@ -414,7 +423,7 @@ export const TrendsPage: React.FC = () => {
           {!activeTrend && (
             <button
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold transition-colors border border-white/15"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold whitespace-nowrap transition-colors border border-white/15"
               title="Download CSV Summary"
             >
               <Download className="w-3.5 h-3.5" />
@@ -632,19 +641,19 @@ export const TrendsPage: React.FC = () => {
 
             <div className="rounded-2xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-5 shadow-card space-y-2">
               <div className="flex items-center justify-between text-xs text-chanakya-slate">
-                <span className="font-semibold">Anomaly & Spike Monitor</span>
+                <span className="font-semibold">High-Velocity Fronts (Z ≥ 2)</span>
                 <Zap className="w-4 h-4 text-rose-500" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-serif font-bold text-2xl text-chanakya-navy dark:text-white">
-                  {spikeCount}
+                  {highZCount}
                 </span>
                 <span className="text-[11px] font-mono font-bold text-rose-600 dark:text-rose-400">
                   Peak Z: {peakZScore.toFixed(1)}
                 </span>
               </div>
               <p className="text-[11px] text-chanakya-slate">
-                {filteredTrends.length} monitored research fronts matching filter
+                {spikeCount} surge alert{spikeCount === 1 ? '' : 's'} · {filteredTrends.length} monitored topics
               </p>
             </div>
           </div>
@@ -682,7 +691,7 @@ export const TrendsPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-1.5">
               {([
                 { key: 'all', label: 'All Topics' },
-                { key: 'ACCELERATING', label: 'Spikes (Z >= 2)' },
+                { key: 'HIGH_Z', label: 'High-Z (Z >= 2)' },
                 { key: 'RISING', label: 'Rising' },
                 { key: 'STEADY', label: 'Steady' },
               ] as const).map((item) => (
