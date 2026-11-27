@@ -106,9 +106,13 @@ class RecommenderEngine:
         baskets = self._build_user_baskets()
         my_saves = baskets.get(user_id, set())
 
+        my_name = (user_profile.get("name") or "").strip().lower()
         candidates = []
         for m_id, prof in self.db.profiles.items():
             if m_id == user_id:
+                continue
+            their_name = (prof.get("name") or "").strip().lower()
+            if my_name and their_name == my_name:
                 continue
 
             their_interests = {i.lower().strip() for i in (prof.get("research_interests") or []) if str(i).strip()}

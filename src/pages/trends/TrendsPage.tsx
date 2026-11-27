@@ -66,8 +66,14 @@ export const TrendsPage: React.FC = () => {
           p.primaryTopic.toLowerCase() === topicLower ||
           p.keywords.some((k) => k.toLowerCase() === topicLower)
       );
-      const category: UniversitySchool =
-        existing?.category || matchingPaper?.school || 'School of Engineering';
+      const inferSchool = (tl: string): UniversitySchool => {
+        if (tl.includes('crispr') || tl.includes('bio') || tl.includes('helicase')) return 'School of Biosciences';
+        if (tl.includes('vedic') || tl.includes('sanskrit') || tl.includes('iks')) return 'School of Arts, Humanities and Social Sciences';
+        if (tl.includes('health') || tl.includes('econom') || tl.includes('financ') || tl.includes('policy')) return 'School of Management Sciences';
+        if (tl.includes('quantum') && !tl.includes('cryptography')) return 'School of Mathematics and Natural Sciences';
+        return 'School of Engineering';
+      };
+      const category: UniversitySchool = existing?.category || inferSchool(topicLower);
       const base = Math.max(1, Number(row.baseline_activity || 2));
       const curr = Math.max(1, Number(row.weekly_activity || 1));
       const weeklySeries = existing?.weeklyActivity || [
@@ -116,31 +122,25 @@ export const TrendsPage: React.FC = () => {
       'School of Arts, Humanities and Social Sciences',
       'School of Management Sciences',
     ];
-    if (!papers || papers.length === 0) {
-      return [
-        { school: 'School of Engineering', velocity: 88, highlight: 'AI, Systems & Privacy Activity' },
-        { school: 'School of Biosciences', velocity: 74, highlight: 'Bioinformatics & Genomics' },
-        { school: 'School of Mathematics and Natural Sciences', velocity: 62, highlight: 'Quantum & Applied Math' },
-        { school: 'School of Arts, Humanities and Social Sciences', velocity: 58, highlight: 'Indian Knowledge Systems' },
-        { school: 'School of Management Sciences', velocity: 41, highlight: 'Agro-Econometrics & Policy' },
-      ];
-    }
     const counts = schools.map((school) => {
+      const schoolTrends = effectiveTrends.filter((t) => t.category === school);
       const sp = papers.filter((p) => p.school === school);
-      const saves = sp.reduce((acc, p) => acc + (p.savedByCount || 0), 0);
-      const topicFreq: Record<string, number> = {};
-      sp.forEach((p) => {
-        if (p.primaryTopic) topicFreq[p.primaryTopic] = (topicFreq[p.primaryTopic] || 0) + 1;
-      });
-      const topTopics = Object.entries(topicFreq)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 2)
-        .map(([k]) => k)
-        .join(' & ');
+      const trendScore = schoolTrends.reduce(
+        (acc, t) => acc + (t.weeklyActivity[t.weeklyActivity.length - 1] || 0) + t.paperCount * 3,
+        0
+      );
+      const paperScore = sp.length * 2 + sp.reduce((acc, p) => acc + (p.savedByCount || 0), 0);
+      const totalPapers = Math.max(
+        sp.length,
+        schoolTrends.reduce((acc, t) => acc + t.paperCount, 0)
+      );
+      const topicNames = schoolTrends.map((t) => t.name).slice(0, 2).join(' & ');
       return {
         school,
-        rawScore: sp.length * 2 + saves,
-        highlight: topTopics ? `${sp.length} papers · ${topTopics}` : `${sp.length} institutional papers`,
+        rawScore: trendScore + paperScore,
+        highlight: topicNames
+          ? `${totalPapers} papers · ${topicNames}`
+          : `${totalPapers} institutional papers`,
       };
     });
     const maxRaw = Math.max(1, ...counts.map((c) => c.rawScore));
@@ -148,10 +148,10 @@ export const TrendsPage: React.FC = () => {
       .sort((a, b) => b.rawScore - a.rawScore)
       .map((c) => ({
         school: c.school,
-        velocity: Math.max(15, Math.min(98, Math.round((c.rawScore / maxRaw) * 95))),
+        velocity: Math.max(18, Math.min(96, Math.round((c.rawScore / maxRaw) * 95))),
         highlight: c.highlight,
       }));
-  }, [papers]);
+  }, [papers, effectiveTrends]);
 
   // If a topic parameter is passed, show its deep-dive view
   const activeTrend = topic ? effectiveTrends.find(t => t.id === topic || t.name.toLowerCase().includes(topic.toLowerCase())) : null;
@@ -213,8 +213,8 @@ export const TrendsPage: React.FC = () => {
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full">
                 {activeTrend.category}
               </span>
-              <span className="font-mono font-bold text-sm text-emerald-600">
-                +{activeTrend.growthPercentage}% growth this semester
+              <span className={`font-mono font-bold text-sm ${activeTrend.growthPercentage >= 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                {activeTrend.growthPercentage >= 0 ? `+${activeTrend.growthPercentage}%` : `${activeTrend.growthPercentage}%`} growth this semester
               </span>
             </div>
 
@@ -305,8 +305,8 @@ export const TrendsPage: React.FC = () => {
                 <div className="pt-3 border-t border-chanakya-border/60 dark:border-slate-800 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-chanakya-slate">{trend.paperCount} papers · {trend.discussionCount} posts</span>
-                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      +{trend.growthPercentage}%
+                    <span className={`font-mono font-bold ${trend.growthPercentage >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                      {trend.growthPercentage >= 0 ? `+${trend.growthPercentage}%` : `${trend.growthPercentage}%`}
                     </span>
                   </div>
 
