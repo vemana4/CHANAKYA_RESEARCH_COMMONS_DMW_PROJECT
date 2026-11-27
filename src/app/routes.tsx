@@ -1,5 +1,7 @@
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
+import { useAppStore } from '../stores/useAppStore';
+import { UserRole } from '../types';
 
 // Layouts
 import { PublicLayout } from '../layouts/PublicLayout';
@@ -54,6 +56,14 @@ import { AdminMembersPage, AdminMonitoringPage, AdminReportsPage, AdminNewsPage 
 // Settings & System
 import { SettingsPage } from '../pages/settings/SettingsPages';
 import { NotFoundPage, OfflinePage } from '../pages/system/NotFoundPage';
+
+const RequireRole: React.FC<{ allowedRoles: UserRole[]; children: React.ReactElement }> = ({ allowedRoles, children }) => {
+  const { currentUser } = useAppStore();
+  if (!currentUser || !allowedRoles.includes(currentUser.role)) {
+    return <UnauthorizedPage />;
+  }
+  return children;
+};
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -151,19 +161,19 @@ export const AppRoutes: React.FC = () => {
         <Route path="/notifications" element={<NotificationsPage />} />
 
         {/* Administrator Workspace Routes (F9) */}
-        <Route path="/admin/dashboard" element={<AdminDashboard />} />
-        <Route path="/admin/analytics" element={<AdminDashboard />} />
-        <Route path="/admin/analytics/departments" element={<AdminDashboard />} />
-        <Route path="/admin/analytics/topics" element={<TrendsPage />} />
-        <Route path="/admin/analytics/collaboration" element={<AdminDashboard />} />
-        <Route path="/admin/members" element={<AdminMembersPage />} />
-        <Route path="/admin/members/:id" element={<MemberProfilePage />} />
-        <Route path="/admin/content" element={<AdminMonitoringPage />} />
-        <Route path="/admin/monitoring" element={<AdminMonitoringPage />} />
-        <Route path="/admin/spam" element={<AdminMonitoringPage />} />
-        <Route path="/admin/trends" element={<TrendsPage />} />
-        <Route path="/admin/reports" element={<AdminReportsPage />} />
-        <Route path="/admin/news" element={<AdminNewsPage />} />
+        <Route path="/admin/dashboard" element={<RequireRole allowedRoles={['admin']}><AdminDashboard /></RequireRole>} />
+        <Route path="/admin/analytics" element={<RequireRole allowedRoles={['admin']}><AdminDashboard /></RequireRole>} />
+        <Route path="/admin/analytics/departments" element={<RequireRole allowedRoles={['admin']}><AdminDashboard /></RequireRole>} />
+        <Route path="/admin/analytics/topics" element={<RequireRole allowedRoles={['admin']}><TrendsPage /></RequireRole>} />
+        <Route path="/admin/analytics/collaboration" element={<RequireRole allowedRoles={['admin']}><AdminDashboard /></RequireRole>} />
+        <Route path="/admin/members" element={<RequireRole allowedRoles={['admin']}><AdminMembersPage /></RequireRole>} />
+        <Route path="/admin/members/:id" element={<RequireRole allowedRoles={['admin']}><MemberProfilePage /></RequireRole>} />
+        <Route path="/admin/content" element={<RequireRole allowedRoles={['admin']}><AdminMonitoringPage /></RequireRole>} />
+        <Route path="/admin/monitoring" element={<RequireRole allowedRoles={['admin']}><AdminMonitoringPage /></RequireRole>} />
+        <Route path="/admin/spam" element={<RequireRole allowedRoles={['admin']}><AdminMonitoringPage /></RequireRole>} />
+        <Route path="/admin/trends" element={<RequireRole allowedRoles={['admin']}><TrendsPage /></RequireRole>} />
+        <Route path="/admin/reports" element={<RequireRole allowedRoles={['admin']}><AdminReportsPage /></RequireRole>} />
+        <Route path="/admin/news" element={<RequireRole allowedRoles={['admin']}><AdminNewsPage /></RequireRole>} />
 
         {/* Settings & System */}
         <Route path="/settings/account" element={<SettingsPage />} />

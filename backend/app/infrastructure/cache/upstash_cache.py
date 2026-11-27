@@ -68,5 +68,22 @@ class UpstashCache:
         expire_at = time.time() + ttl_seconds if ttl_seconds else None
         self.local_cache[key] = (value, expire_at)
 
+    def delete(self, key: str):
+        if self.is_connected:
+            try:
+                headers = {
+                    "Authorization": f"Bearer {self.rest_token}",
+                    "Content-Type": "application/json",
+                }
+                httpx.post(
+                    self.rest_url,
+                    headers=headers,
+                    json=["DEL", key],
+                    timeout=2.0,
+                )
+            except Exception:
+                pass
+        self.local_cache.pop(key, None)
+
 # Global singleton
 cache = UpstashCache()

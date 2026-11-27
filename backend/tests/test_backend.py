@@ -18,6 +18,15 @@ def test_health_and_root():
     assert health_data["status"] == "HEALTHY"
     assert "warehouse_duckdb" in health_data
 
+def _login_headers(email: str, password: str = "demo123", role: str = None) -> dict:
+    payload = {"email": email, "password": password}
+    if role:
+        payload["role"] = role
+    res = client.post("/api/v1/auth/login", json=payload)
+    assert res.status_code == 200, f"Login failed for {email}: {res.text}"
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
 def test_auth_all_four_roles():
     roles = ["student", "faculty", "researcher", "admin"]
     for r in roles:
@@ -31,6 +40,36 @@ def test_auth_all_four_roles():
         assert "access_token" in data
         assert data["user"]["role"] == r
 
+        me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {data['access_token']}"})
+        assert me.status_code == 200
+        assert me.json()["role"] == r
+
+    # Verify demo shortcuts and unauthenticated fallbacks are strictly blocked
+    assert client.post("/api/v1/auth/login", json={
+        "email": "student@demo.edu",
+        "password": "wrong-password",
+        "role": "student"
+    }).status_code == 401
+
+    assert client.post("/api/v1/auth/login", json={
+        "email": "unregistered.ghost@chanakyauniversity.edu.in",
+        "password": "demo123",
+        "role": "student"
+    }).status_code == 401
+
+    assert client.post("/api/v1/auth/login", json={
+        "email": "student@demo.edu",
+        "password": "demo123",
+        "role": "admin"
+    }).status_code == 403
+
+    assert client.get("/api/v1/auth/me").status_code == 401
+    assert client.get("/api/v1/library").status_code == 401
+    assert client.post("/api/v1/posts", json={"title": "Unauth", "content": "No token"}).status_code == 401
+    assert client.get("/api/v1/recommendations/papers?limit=3").status_code == 401
+    assert client.post("/api/v1/assistant/chat", json={"question": "Hello?"}).status_code == 401
+    assert client.get("/api/v1/admin/analytics/overview").status_code == 401
+
 def test_users_directory():
     res = client.get("/api/v1/users")
     assert res.status_code == 200
@@ -40,6 +79,7 @@ def test_users_directory():
     assert "department" in users[0]
 
 def test_papers_and_save():
+    headers = _login_headers("student@demo.edu", role="student")
     res = client.get("/api/v1/papers?limit=10")
     assert res.status_code == 200
     papers = res.json()
@@ -47,34 +87,39 @@ def test_papers_and_save():
     paper_id = papers[0]["id"]
 
     # Save paper
-    save_res = client.post(f"/api/v1/papers/{paper_id}/save")
+    save_res = client.post(f"/api/v1/papers/{paper_id}/save", headers=headers)
     assert save_res.status_code == 200
     assert save_res.json()["saved"] is True
 
     # Check library
-    lib_res = client.get("/api/v1/library")
+    lib_res = client.get("/api/v1/library", headers=headers)
     assert lib_res.status_code == 200
     assert lib_res.json()["total_saved"] >= 1
 
 def test_community_post_and_upvote():
+    headers = _login_headers("student@demo.edu", role="student")
     # Create post
     post_res = client.post("/api/v1/posts", json={
         "title": "Empirical Convergence in Graph Neural Networks",
         "content": "Investigating inductive bias in quantum graph embeddings.",
         "tags": ["Research", "Methodology"]
-    })
+    }, headers=headers)
     assert post_res.status_code == 200
     post_id = post_res.json()["id"]
 
     # Upvote post
-    vote_res = client.post(f"/api/v1/posts/{post_id}/upvote")
+    vote_res = client.post(f"/api/v1/posts/{post_id}/upvote", headers=headers)
     assert vote_res.status_code == 200
 
     # Comment on post
     comm_res = client.post(f"/api/v1/posts/{post_id}/comments", json={
         "content": "Excellent empirical formulation. We observed similar results."
-    })
+    }, headers=headers)
     assert comm_res.status_code == 200
+
+    # Clean up test post
+    del_res = client.delete(f"/api/v1/posts/{post_id}", headers=headers)
+    assert del_res.status_code == 200
 
 def test_f5_unified_search_four_panels():
     res = client.post("/api/v1/search", json={
@@ -91,15 +136,16 @@ def test_f5_unified_search_four_panels():
     assert "posts" in results
 
 def test_f6_recommendations():
+    headers = _login_headers("student@demo.edu", role="student")
     # Paper recommendations
-    p_rec = client.get("/api/v1/recommendations/papers?limit=5")
+    p_rec = client.get("/api/v1/recommendations/papers?limit=5", headers=headers)
     assert p_rec.status_code == 200
     assert len(p_rec.json()) > 0
     assert "paper" in p_rec.json()[0]
     assert "reason" in p_rec.json()[0]
 
     # Member recommendations
-    m_rec = client.get("/api/v1/recommendations/members?limit=3")
+    m_rec = client.get("/api/v1/recommendations/members?limit=3", headers=headers)
     assert m_rec.status_code == 200
     assert len(m_rec.json()) > 0
 
@@ -112,9 +158,10 @@ def test_f7_trends_and_spikes():
     assert "z_score" in trends[0]
 
 def test_f8_research_assistant_rag():
+    headers = _login_headers("student@demo.edu", role="student")
     res = client.post("/api/v1/assistant/chat", json={
         "question": "What are the key methodologies in molecular property prediction?"
-    })
+    }, headers=headers)
     assert res.status_code == 200
     data = res.json()
     assert "answer" in data
@@ -321,10 +368,12 @@ def test_admin_user_deletion_and_controls():
     student_headers = {"Authorization": f"Bearer {student_token}"}
 
     # 3. Create a test disposable user
+    from app.core.security import get_password_hash
     test_uid = "usr-test-candidate-01"
     db.users[test_uid] = {
         "id": test_uid,
         "email": "candidate@chanakyauniversity.edu.in",
+        "password_hash": get_password_hash("demo123"),
         "role": "student",
         "status": "active"
     }
@@ -611,6 +660,283 @@ def test_vercel_serverless_entrypoint_import():
     assert v_client.get("/health").status_code == 200
     assert v_client.get("/api/v1/storage/status").status_code == 200
     assert "/api/v1/storage/status" in vercel_app.openapi()["paths"]
+
+
+def test_real_mail_otp_login_register_and_password_reset():
+    import uuid
+    from unittest.mock import MagicMock, patch
+    from app.config import settings
+    from app.infrastructure.cache.upstash_cache import cache
+    from app.services.email_otp_service import email_otp_service
+
+    # 1. Provider status check
+    st = client.get("/api/v1/auth/otp/status")
+    assert st.status_code == 200
+    assert "provider" in st.json()
+    assert "otp_enabled" in st.json()
+
+    orig_smtp = (
+        settings.SMTP_HOST,
+        settings.SMTP_USER,
+        settings.SMTP_PASSWORD,
+        settings.RESEND_API_KEY,
+        settings.SUPABASE_URL,
+        settings.SUPABASE_ANON_KEY,
+    )
+    sent_messages = []
+    created_uid = None
+    reg_email = f"otp.scholar.{uuid.uuid4().hex[:6]}@chanakyauniversity.edu.in"
+
+    def fake_smtp_send(recipient: str, otp: str, purpose: str):
+        sent_messages.append({"recipient": recipient, "otp": otp, "purpose": purpose})
+
+    try:
+        settings.SMTP_HOST = "smtp.gmail.com"
+        settings.SMTP_USER = "noreply@chanakyauniversity.edu.in"
+        settings.SMTP_PASSWORD = "app-password-test"
+        settings.RESEND_API_KEY = ""
+
+        # Clear any lingering OTP/cooldown state for faculty@demo.edu
+        cache.delete(email_otp_service._cooldown_key("faculty@demo.edu", "login"))
+        cache.delete(email_otp_service._otp_key("faculty@demo.edu", "login"))
+
+        with patch.object(email_otp_service, "_send_via_smtp", side_effect=fake_smtp_send):
+            assert client.get("/api/v1/auth/otp/status").json()["provider"] == "smtp"
+
+            # Unknown email cannot log in via OTP -> 404
+            assert client.post("/api/v1/auth/otp/request", json={
+                "email": "ghost.user@chanakyauniversity.edu.in",
+                "purpose": "login",
+                "role": "faculty",
+            }).status_code == 404
+
+            # Role portal mismatch -> 403
+            assert client.post("/api/v1/auth/otp/request", json={
+                "email": "faculty@demo.edu",
+                "purpose": "login",
+                "role": "admin",
+            }).status_code == 403
+
+            # Valid Mail OTP login request
+            req_res = client.post("/api/v1/auth/otp/request", json={
+                "email": "faculty@demo.edu",
+                "purpose": "login",
+                "role": "faculty",
+            })
+            assert req_res.status_code == 200
+            req_data = req_res.json()
+            assert req_data["status"] == "sent"
+            assert req_data["provider"] == "smtp"
+            login_otp = sent_messages[-1]["otp"]
+            assert len(login_otp) == 6 and login_otp.isdigit()
+            assert login_otp not in req_res.text  # Never leak OTP in HTTP payload
+
+            # Immediate resend respects cooldown -> 429
+            assert client.post("/api/v1/auth/otp/request", json={
+                "email": "faculty@demo.edu",
+                "purpose": "login",
+                "role": "faculty",
+            }).status_code == 429
+
+            # Wrong OTP fails -> 401 and decrements attempts
+            bad_otp = "000000" if login_otp != "000000" else "999999"
+            wrong_res = client.post("/api/v1/auth/otp/verify", json={
+                "email": "faculty@demo.edu",
+                "otp": bad_otp,
+                "purpose": "login",
+                "role": "faculty",
+            })
+            assert wrong_res.status_code == 401
+            assert "4 attempt(s) remaining" in wrong_res.json()["detail"]
+
+            # Valid OTP issues real JWT session & consumes OTP
+            ver_res = client.post("/api/v1/auth/otp/verify", json={
+                "email": "faculty@demo.edu",
+                "otp": login_otp,
+                "purpose": "login",
+                "role": "faculty",
+            })
+            assert ver_res.status_code == 200
+            ver_data = ver_res.json()
+            assert "access_token" in ver_data
+            assert ver_data["user"]["role"] == "faculty"
+
+            # Replaying consumed OTP is rejected
+            replay_res = client.post("/api/v1/auth/otp/verify", json={
+                "email": "faculty@demo.edu",
+                "otp": login_otp,
+                "purpose": "login",
+                "role": "faculty",
+            })
+            assert replay_res.status_code == 400
+
+            # 2-Step Registration: admin blocked
+            assert client.post("/api/v1/auth/otp/request", json={
+                "email": reg_email,
+                "purpose": "register",
+                "role": "admin",
+            }).status_code == 403
+
+            # Request & verify registration OTP
+            reg_req = client.post("/api/v1/auth/otp/request", json={
+                "email": reg_email,
+                "purpose": "register",
+                "role": "faculty",
+            })
+            assert reg_req.status_code == 200
+            reg_otp = sent_messages[-1]["otp"]
+
+            reg_ver = client.post("/api/v1/auth/otp/verify", json={
+                "email": reg_email,
+                "otp": reg_otp,
+                "purpose": "register",
+                "role": "faculty",
+            })
+            assert reg_ver.status_code == 200
+            verification_token = reg_ver.json()["verification_token"]
+
+            # Block admin registration even with valid verification token
+            assert client.post("/api/v1/auth/register", json={
+                "name": "Evil Admin",
+                "email": reg_email,
+                "password": "StrongPassword!1",
+                "role": "admin",
+                "department": "CSE",
+                "verification_token": verification_token,
+            }).status_code == 403
+
+            # Reject weak password < 8 chars
+            assert client.post("/api/v1/auth/register", json={
+                "name": "Dr. OTP Scholar",
+                "email": reg_email,
+                "password": "short",
+                "role": "faculty",
+                "department": "Computer Science & Engineering",
+                "verification_token": verification_token,
+            }).status_code == 400
+
+            # Complete real faculty registration
+            reg_done = client.post("/api/v1/auth/register", json={
+                "name": "Dr. OTP Scholar",
+                "email": reg_email,
+                "password": "StrongPassword!1",
+                "role": "faculty",
+                "department": "Computer Science & Engineering",
+                "verification_token": verification_token,
+            })
+            assert reg_done.status_code == 200
+            created_uid = reg_done.json()["user"]["id"]
+            assert reg_done.json()["user"]["email_verified"] is True
+
+            # Password login works for newly registered scholar
+            assert client.post("/api/v1/auth/login", json={
+                "email": reg_email,
+                "password": "StrongPassword!1",
+                "role": "faculty",
+            }).status_code == 200
+
+            # Mail OTP Forgot / Reset Password flow
+            rp_req = client.post("/api/v1/auth/otp/request", json={
+                "email": reg_email,
+                "purpose": "reset_password",
+            })
+            assert rp_req.status_code == 200
+            rp_otp = sent_messages[-1]["otp"]
+
+            rp_ver = client.post("/api/v1/auth/otp/verify", json={
+                "email": reg_email,
+                "otp": rp_otp,
+                "purpose": "reset_password",
+            })
+            assert rp_ver.status_code == 200
+            reset_token = rp_ver.json()["reset_token"]
+
+            rp_done = client.post("/api/v1/auth/password/reset", json={
+                "reset_token": reset_token,
+                "new_password": "ResetPassword!2026",
+            })
+            assert rp_done.status_code == 200
+
+            # Old password rejected, new password accepted
+            assert client.post("/api/v1/auth/login", json={
+                "email": reg_email,
+                "password": "StrongPassword!1",
+            }).status_code == 401
+            login_after_reset = client.post("/api/v1/auth/login", json={
+                "email": reg_email,
+                "password": "ResetPassword!2026",
+            })
+            assert login_after_reset.status_code == 200
+            user_headers = {"Authorization": f"Bearer {login_after_reset.json()['access_token']}"}
+
+            # Authenticated Change Password validation
+            assert client.post("/api/v1/auth/password/change", json={
+                "current_password": "wrong-current-password",
+                "new_password": "FinalPassword!99",
+            }, headers=user_headers).status_code == 401
+
+            chg_res = client.post("/api/v1/auth/password/change", json={
+                "current_password": "ResetPassword!2026",
+                "new_password": "FinalPassword!99",
+            }, headers=user_headers)
+            assert chg_res.status_code == 200
+
+            assert client.post("/api/v1/auth/login", json={
+                "email": reg_email,
+                "password": "FinalPassword!99",
+            }).status_code == 200
+
+        # 3. Verify Supabase Auth Email OTP fallback path
+        settings.SMTP_HOST = ""
+        settings.SMTP_USER = ""
+        settings.SMTP_PASSWORD = ""
+        settings.RESEND_API_KEY = ""
+        settings.SUPABASE_URL = "https://mock.supabase.co"
+        settings.SUPABASE_ANON_KEY = "sb_mock_anon_key"
+        cache.delete(email_otp_service._cooldown_key("researcher@demo.edu", "login"))
+        cache.delete(email_otp_service._otp_key("researcher@demo.edu", "login"))
+
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.text = "{}"
+        with patch("app.services.email_otp_service.httpx.post", return_value=mock_resp) as mock_post:
+            assert client.get("/api/v1/auth/otp/status").json()["provider"] == "supabase_auth"
+            sb_req = client.post("/api/v1/auth/otp/request", json={
+                "email": "researcher@demo.edu",
+                "purpose": "login",
+                "role": "researcher",
+            })
+            assert sb_req.status_code == 200
+            assert sb_req.json()["provider"] == "supabase_auth"
+
+            sb_ver = client.post("/api/v1/auth/otp/verify", json={
+                "email": "researcher@demo.edu",
+                "otp": "654321",
+                "purpose": "login",
+                "role": "researcher",
+            })
+            assert sb_ver.status_code == 200
+            assert sb_ver.json()["user"]["role"] == "researcher"
+            assert mock_post.call_count >= 2
+    finally:
+        (
+            settings.SMTP_HOST,
+            settings.SMTP_USER,
+            settings.SMTP_PASSWORD,
+            settings.RESEND_API_KEY,
+            settings.SUPABASE_URL,
+            settings.SUPABASE_ANON_KEY,
+        ) = orig_smtp
+        if created_uid:
+            db.delete_user(created_uid, "usr-admin-001")
+        for p in ("login", "register", "reset_password"):
+            cache.delete(email_otp_service._cooldown_key(reg_email, p))
+            cache.delete(email_otp_service._otp_key(reg_email, p))
+        cache.delete(email_otp_service._cooldown_key("faculty@demo.edu", "login"))
+        cache.delete(email_otp_service._otp_key("faculty@demo.edu", "login"))
+        cache.delete(email_otp_service._cooldown_key("researcher@demo.edu", "login"))
+        cache.delete(email_otp_service._otp_key("researcher@demo.edu", "login"))
+
 
 
 

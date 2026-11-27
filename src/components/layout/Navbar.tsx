@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { RoleBadge } from '../common/RoleBadge';
 import { UniversityLogo } from '../common/UniversityLogo';
@@ -13,13 +13,9 @@ import {
   LogOut, 
   User, 
   Settings, 
-  ChevronDown, 
   BookOpen, 
-  Sparkles,
-  Users,
-  CheckCircle2
+  Sparkles
 } from 'lucide-react';
-import { UserRole } from '../../types';
 
 interface NavbarProps {
   onToggleSidebar?: () => void;
@@ -28,10 +24,9 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen }) => {
   const navigate = useNavigate();
-  const location = useLocation();
   const { 
     currentUser, 
-    setCurrentUser, 
+    logout, 
     theme, 
     toggleTheme, 
     notifications, 
@@ -40,7 +35,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen }
   } = useAppStore();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [showRoleMenu, setShowRoleMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
 
@@ -53,18 +47,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen }
     }
   };
 
-  const handleRoleSwitch = (role: UserRole) => {
-    setCurrentUser(role);
-    setShowRoleMenu(false);
-    // Navigate to role-specific dashboard
-    if (role === 'admin') navigate('/admin/dashboard');
-    else if (role === 'faculty') navigate('/faculty/dashboard');
-    else if (role === 'researcher') navigate('/researcher/dashboard');
-    else navigate('/student/dashboard');
-  };
-
-  const handleLogout = () => {
-    setCurrentUser(null);
+  const handleLogout = async () => {
+    await logout();
     setShowUserMenu(false);
     navigate('/auth');
   };
@@ -115,42 +99,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen }
         {/* Right: Actions & Profile */}
         <div className="flex items-center gap-2 sm:gap-3">
           
-          {/* Quick Role Switcher Pill (Great for reviewer demonstration) */}
+          {/* Authenticated Role Indicator */}
           {currentUser && (
-            <div className="relative">
-              <button
-                onClick={() => setShowRoleMenu(!showRoleMenu)}
-                className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-chanakya-border dark:border-chanakya-dark-border bg-chanakya-soft-grey/60 dark:bg-slate-800/80 hover:bg-chanakya-soft-grey text-xs font-medium text-chanakya-text dark:text-chanakya-dark-text transition-colors"
-                title="Switch demo persona"
-              >
-                <RoleBadge role={currentUser.role} size="sm" />
-                <ChevronDown className="w-3.5 h-3.5 text-chanakya-slate" />
-              </button>
-
-              {showRoleMenu && (
-                <div 
-                  className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border shadow-xl py-2 z-50 animate-fade-in"
-                  onMouseLeave={() => setShowRoleMenu(false)}
-                >
-                  <div className="px-3 py-1.5 border-b border-chanakya-border/60 dark:border-chanakya-dark-border/60">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-chanakya-slate">
-                      Select Demo Role
-                    </p>
-                  </div>
-                  {(['student', 'faculty', 'researcher', 'admin'] as UserRole[]).map((role) => (
-                    <button
-                      key={role}
-                      onClick={() => handleRoleSwitch(role)}
-                      className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-chanakya-soft-grey dark:hover:bg-slate-800/80 transition-colors ${
-                        currentUser.role === role ? 'font-semibold text-chanakya-blue dark:text-chanakya-gold' : 'text-chanakya-text dark:text-chanakya-dark-text'
-                      }`}
-                    >
-                      <RoleBadge role={role} size="sm" />
-                      {currentUser.role === role && <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-                    </button>
-                  ))}
-                </div>
-              )}
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-chanakya-border dark:border-chanakya-dark-border bg-chanakya-soft-grey/60 dark:bg-slate-800/80 text-xs font-medium text-chanakya-text dark:text-chanakya-dark-text">
+              <RoleBadge role={currentUser.role} size="sm" />
             </div>
           )}
 

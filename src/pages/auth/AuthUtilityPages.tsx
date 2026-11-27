@@ -1,15 +1,63 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, CheckCircle2, ArrowLeft, ShieldAlert, Clock, RefreshCw } from 'lucide-react';
+import { Mail, CheckCircle2, ArrowLeft, ShieldAlert, Clock, RefreshCw, AlertCircle, KeyRound } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore';
+import { api } from '../../services/api';
 
 export const ForgotPasswordPage: React.FC = () => {
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [step, setStep] = useState<'email' | 'verify' | 'done'>('email');
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email) setSubmitted(true);
+    setError(null);
+    if (!email.trim()) return;
+    setLoading(true);
+    try {
+      const res = await api.requestOtp(email.trim(), 'reset_password');
+      setInfoMessage(`${res.message}${res.delivery_note ? ` ${res.delivery_note}` : ''}`);
+      setStep('verify');
+    } catch (err: any) {
+      setError(err?.message || 'Unable to send password recovery OTP.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetWithOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (otp.trim().length !== 6) {
+      setError('Enter the 6-digit verification code sent to your email.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setError('New password must be at least 8 characters long.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const verified = await api.verifyOtp(email.trim(), otp.trim(), 'reset_password');
+      await api.resetPassword(verified.reset_token, newPassword);
+      setStep('done');
+      setTimeout(() => navigate('/auth'), 1500);
+    } catch (err: any) {
+      setError(err?.message || 'OTP verification or password reset failed.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -24,31 +72,92 @@ export const ForgotPasswordPage: React.FC = () => {
           Reset Portal Password
         </h2>
         <p className="text-xs text-chanakya-slate">
-          Enter your registered Chanakya University email and we'll send a password recovery token.
+          Enter your registered email to receive a 6-digit OTP verification code and set a new password.
         </p>
       </div>
 
-      {submitted ? (
-        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-3">
-          <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-200 font-semibold text-xs">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            <span>Recovery link transmitted</span>
-          </div>
-          <p className="text-xs text-emerald-900/80 dark:text-emerald-200/80">
-            A temporary password reset link has been dispatched to <strong className="font-mono">{email}</strong>. Please check your inbox.
-          </p>
-          <Link
-            to="/auth/reset-password"
-            className="inline-block text-xs font-semibold text-chanakya-navy dark:text-chanakya-gold underline"
-          >
-            Proceed to enter reset token →
-          </Link>
+      {error && (
+        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
         </div>
+      )}
+
+      {step === 'done' ? (
+        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+          <span>Password updated securely! Redirecting to Sign In...</span>
+        </div>
+      ) : step === 'verify' ? (
+        <form onSubmit={handleResetWithOtp} className="space-y-3.5 text-xs">
+          {infoMessage && (
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200">
+              {infoMessage}
+            </div>
+          )}
+
+          <div>
+            <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
+              6-Digit Email OTP
+            </label>
+            <div className="relative">
+              <KeyRound className="w-4 h-4 absolute left-3.5 top-3 text-chanakya-slate" />
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="123456"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border font-mono tracking-[0.35em] text-chanakya-text dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
+              New Password (min 8 chars)
+            </label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border text-chanakya-text dark:text-white"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
+              Confirm New Password
+            </label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border text-chanakya-text dark:text-white"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light transition-colors disabled:opacity-70"
+          >
+            {loading ? 'Verifying OTP & Updating Password...' : 'Verify OTP & Update Password'}
+          </button>
+        </form>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleRequestOtp} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold mb-1 text-chanakya-text dark:text-slate-200">
-              University Email Address
+              Registered Email Address
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 absolute left-3.5 top-3 text-chanakya-slate" />
@@ -65,9 +174,10 @@ export const ForgotPasswordPage: React.FC = () => {
 
           <button
             type="submit"
-            className="w-full py-2.5 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light transition-colors"
+            disabled={loading}
+            className="w-full py-2.5 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light transition-colors disabled:opacity-70"
           >
-            Dispatch Recovery Email
+            {loading ? 'Sending Reset OTP...' : 'Send 6-Digit Recovery OTP'}
           </button>
         </form>
       )}
@@ -75,95 +185,21 @@ export const ForgotPasswordPage: React.FC = () => {
   );
 };
 
-export const ResetPasswordPage: React.FC = () => {
-  const navigate = useNavigate();
-  const [token, setToken] = useState('CU-TOK-7892');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [done, setDone] = useState(false);
-
-  const handleReset = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPassword && newPassword === confirmPassword) {
-      setDone(true);
-      setTimeout(() => navigate('/auth'), 1500);
-    }
-  };
-
-  return (
-    <div className="space-y-6 animate-fade-in max-w-md mx-auto">
-      <div className="space-y-2">
-        <h2 className="font-serif font-bold text-2xl text-chanakya-navy dark:text-white">
-          Enter New Password
-        </h2>
-        <p className="text-xs text-chanakya-slate">
-          Verify your university recovery code and define your new credential.
-        </p>
-      </div>
-
-      {done ? (
-        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-          <span>Password updated successfully! Redirecting to sign in...</span>
-        </div>
-      ) : (
-        <form onSubmit={handleReset} className="space-y-3.5 text-xs">
-          <div>
-            <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
-              Reset Token
-            </label>
-            <input
-              type="text"
-              required
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border font-mono text-chanakya-text dark:text-white"
-            />
-          </div>
-
-          <div>
-            <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
-              New Password
-            </label>
-            <input
-              type="password"
-              required
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border text-chanakya-text dark:text-white"
-            />
-          </div>
-
-          <div>
-            <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
-              Confirm New Password
-            </label>
-            <input
-              type="password"
-              required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border text-chanakya-text dark:text-white"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full py-2.5 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light transition-colors"
-          >
-            Update Credentials & Sign In
-          </button>
-        </form>
-      )}
-    </div>
-  );
-};
+export const ResetPasswordPage: React.FC = () => <ForgotPasswordPage />;
 
 export const UnauthorizedPage: React.FC = () => {
-  const { currentUser, setCurrentUser } = useAppStore();
-  const navigate = useNavigate();
+  const { currentUser } = useAppStore();
+
+  const homePath =
+    currentUser?.role === 'admin'
+      ? '/admin/dashboard'
+      : currentUser?.role === 'faculty'
+      ? '/faculty/dashboard'
+      : currentUser?.role === 'researcher'
+      ? '/researcher/dashboard'
+      : currentUser
+      ? '/student/dashboard'
+      : '/';
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center p-6 text-center">
@@ -178,20 +214,17 @@ export const UnauthorizedPage: React.FC = () => {
           The requested page requires higher institutional privileges. Your current active role is <strong className="capitalize">{currentUser?.role || 'Guest'}</strong>.
         </p>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
-          <button
-            onClick={() => {
-              setCurrentUser('admin');
-              navigate('/admin/dashboard');
-            }}
+          <Link
+            to="/auth"
             className="px-4 py-2 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light"
           >
-            Switch to Administrator Persona
-          </button>
+            Sign In with Authorized Account
+          </Link>
           <Link
-            to="/"
+            to={homePath}
             className="px-4 py-2 rounded-xl text-xs font-semibold bg-chanakya-soft-grey dark:bg-slate-800 text-chanakya-slate hover:text-chanakya-navy"
           >
-            Return Home
+            Return to Workspace
           </Link>
         </div>
       </div>
@@ -218,7 +251,7 @@ export const SessionExpiredPage: React.FC = () => {
             className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light inline-flex items-center gap-2"
           >
             <RefreshCw className="w-4 h-4" />
-            <span>Re-authenticate to Portal</span>
+            <span>Sign In Again</span>
           </Link>
         </div>
       </div>

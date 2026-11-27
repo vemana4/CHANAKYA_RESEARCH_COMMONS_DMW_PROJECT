@@ -68,6 +68,20 @@ class ApiService {
     }
   }
 
+  setRefreshToken(token: string | null) {
+    if (token) {
+      localStorage.setItem('crc_refresh_token', token);
+    } else {
+      localStorage.removeItem('crc_refresh_token');
+    }
+  }
+
+  clearTokens() {
+    this.token = null;
+    localStorage.removeItem('crc_auth_token');
+    localStorage.removeItem('crc_refresh_token');
+  }
+
   getToken(): string | null {
     return this.token;
   }
@@ -95,14 +109,97 @@ class ApiService {
     return response.json();
   }
 
-  // --- F1 Authentication ---
-  async login(email: string, password: string, role: string = 'student') {
-    const data = await this.request<{ access_token: string; user: any }>('/auth/login', {
+  // --- F1 Real Authentication & Mail OTP ---
+  async login(email: string, password: string, role?: string) {
+    const data = await this.request<{ access_token: string; refresh_token?: string; user: any }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password, role }),
+      body: JSON.stringify({ email, password, ...(role ? { role } : {}) }),
     });
     this.setToken(data.access_token);
+    if (data.refresh_token) this.setRefreshToken(data.refresh_token);
     return data;
+  }
+
+  async getOtpStatus() {
+    return this.request<{ provider: string; otp_enabled: boolean }>('/auth/otp/status');
+  }
+
+  async requestOtp(email: string, purpose: 'login' | 'register' | 'reset_password' = 'login', role?: string) {
+    return this.request<{
+      status: string;
+      provider: string;
+      masked_email: string;
+      expires_in: number;
+      cooldown_seconds: number;
+      message: string;
+      delivery_note?: string;
+    }>('/auth/otp/request', {
+      method: 'POST',
+      body: JSON.stringify({ email, purpose, ...(role ? { role } : {}) }),
+    });
+  }
+
+  async verifyOtp(email: string, otp: string, purpose: 'login' | 'register' | 'reset_password' = 'login', role?: string) {
+    const data = await this.request<any>('/auth/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, otp, purpose, ...(role ? { role } : {}) }),
+    });
+    if (purpose === 'login' && data.access_token) {
+      this.setToken(data.access_token);
+      if (data.refresh_token) this.setRefreshToken(data.refresh_token);
+    }
+    return data;
+  }
+
+  async register(payload: {
+    name: string;
+    email: string;
+    password: string;
+    role: string;
+    department: string;
+    designation?: string;
+    school?: string;
+    identifier?: string;
+    research_interests?: string[];
+    verification_token: string;
+  }) {
+    const data = await this.request<{ access_token: string; refresh_token?: string; user: any }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    this.setToken(data.access_token);
+    if (data.refresh_token) this.setRefreshToken(data.refresh_token);
+    return data;
+  }
+
+  async getMe() {
+    return this.request<any>('/auth/me');
+  }
+
+  async resetPassword(resetToken: string, newPassword: string) {
+    return this.request<{ status: string; message: string }>('/auth/password/reset', {
+      method: 'POST',
+      body: JSON.stringify({ reset_token: resetToken, new_password: newPassword }),
+    });
+  }
+
+  async changePassword(currentPassword: string, newPassword: string) {
+    return this.request<{ status: string; message: string }>('/auth/password/change', {
+      method: 'POST',
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    });
+  }
+
+  async logout() {
+    try {
+      if (this.token) {
+        await this.request('/auth/logout', { method: 'POST' });
+      }
+    } catch {
+      // ignore network error during sign out
+    } finally {
+      this.clearTokens();
+    }
   }
 
   // --- F3/F4 Papers & Library ---

@@ -1,19 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { api } from '../../services/api';
 import { UserRole } from '../../types';
 import { RoleBadge } from '../../components/common/RoleBadge';
-import { 
-  Eye, 
-  EyeOff, 
-  ArrowLeft, 
-  Lock, 
-  Mail, 
-  ShieldAlert, 
-  Sparkles, 
-  CheckCircle,
-  AlertCircle
+import {
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  Lock,
+  Mail,
+  ShieldAlert,
+  KeyRound,
+  AlertCircle,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface RoleLoginPageProps {
@@ -24,97 +24,140 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
   const params = useParams<{ role?: string }>();
   const role = (forcedRole || params.role || 'student') as UserRole;
   const navigate = useNavigate();
-  const { setCurrentUser } = useAppStore();
+  const { setAuthSession } = useAppStore();
 
   const roleMeta = {
     student: {
       title: 'Student Portal Login',
       emailLabel: 'University Student Email',
-      defaultEmail: 'student@demo.edu',
       registerLink: '/auth/student/register',
       placeholder: 'aarav.s@chanakyauniversity.edu.in',
-      hint: 'Use your issued student ID or university email',
+      hint: 'Sign in with your verified email & password or 6-digit Mail OTP',
       dashboard: '/student/dashboard',
     },
     faculty: {
       title: 'Faculty & Guide Sign In',
       emailLabel: 'Faculty University Email',
-      defaultEmail: 'faculty@demo.edu',
       registerLink: '/auth/faculty/register',
-      placeholder: 'dr.meenakshi@chanakyauniversity.edu.in',
-      hint: 'Sign in to access student lab reviews and publications',
+      placeholder: 'dr.subramanya@chanakyauniversity.edu.in',
+      hint: 'Access student lab reviews, grants, and university publications',
       dashboard: '/faculty/dashboard',
     },
     researcher: {
       title: 'Researcher Access Portal',
       emailLabel: 'Fellow / Institutional Email',
-      defaultEmail: 'researcher@demo.edu',
       registerLink: '/auth/researcher/register',
-      placeholder: 'v.roy@chanakyauniversity.edu.in',
+      placeholder: 'fellow@chanakyauniversity.edu.in',
       hint: 'Access collaborative preprints and literature collections',
       dashboard: '/researcher/dashboard',
     },
     admin: {
       title: 'Administrative Control Console',
-      emailLabel: 'Administrator Email or ID',
-      defaultEmail: 'admin@demo.edu',
+      emailLabel: 'Administrator Email',
       registerLink: null,
-      placeholder: 'admin.directorate@chanakyauniversity.edu.in',
+      placeholder: 'admin@chanakyauniversity.edu.in',
       hint: 'Restricted access: Deanery, Directorate of Research & IT',
       dashboard: '/admin/dashboard',
     },
   }[role] || {
     title: 'Portal Login',
     emailLabel: 'University Email',
-    defaultEmail: 'student@demo.edu',
     registerLink: '/auth/student/register',
     placeholder: 'user@chanakyauniversity.edu.in',
-    hint: 'Enter your credentials',
+    hint: 'Enter your registered credentials',
     dashboard: '/student/dashboard',
   };
 
-  const [email, setEmail] = useState(roleMeta.defaultEmail);
-  const [password, setPassword] = useState('demo123');
+  const [authMode, setAuthMode] = useState<'password' | 'otp'>('password');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpDeliveryInfo, setOtpDeliveryInfo] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (!email || !password) {
-      setError('Please fill in both your institutional email and password.');
-      return;
-    }
-
-    if (!email.includes('@')) {
-      setError('Please provide a valid institutional email address.');
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
+      setError('Please enter both your email address and password.');
       return;
     }
 
     setLoading(true);
     try {
-      await api.login(email, password, role);
-    } catch (err) {
-      console.warn('[Login] Backend auth notice, proceeding with session:', err);
+      const res = await api.login(cleanEmail, password, role);
+      setAuthSession(res.user, res.access_token);
+      navigate(roleMeta.dashboard);
+    } catch (err: any) {
+      setError(err?.message || 'Authentication failed. Check your email and password.');
     } finally {
       setLoading(false);
-      setCurrentUser(role);
-      navigate(roleMeta.dashboard);
     }
   };
 
-  const handleAutofillDemo = () => {
-    setEmail(roleMeta.defaultEmail);
-    setPassword('demo123');
+  const handleRequestOtp = async () => {
     setError(null);
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setError('Enter a valid registered email address first.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await api.requestOtp(cleanEmail, 'login', role);
+      setOtpSent(true);
+      setCooldown(res.cooldown_seconds || 30);
+      setOtpDeliveryInfo(
+        `${res.message}${res.delivery_note ? ` ${res.delivery_note}` : ''}`
+      );
+    } catch (err: any) {
+      setError(err?.message || 'Failed to send verification OTP email.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!otpSent) {
+      await handleRequestOtp();
+      return;
+    }
+
+    if (!otpCode || otpCode.trim().length !== 6) {
+      setError('Enter the 6-digit verification code sent to your email.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await api.verifyOtp(email.trim(), otpCode.trim(), 'login', role);
+      setAuthSession(res.user, res.access_token);
+      navigate(roleMeta.dashboard);
+    } catch (err: any) {
+      setError(err?.message || 'Invalid or expired OTP verification code.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Back button */}
       <div>
         <Link
           to="/auth"
@@ -125,7 +168,6 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
         </Link>
       </div>
 
-      {/* Header */}
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <RoleBadge role={role} size="md" />
@@ -138,12 +180,43 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
         <h2 className="font-serif font-bold text-2xl sm:text-3xl text-chanakya-navy dark:text-white">
           {roleMeta.title}
         </h2>
-        <p className="text-xs text-chanakya-slate">
-          {roleMeta.hint}
-        </p>
+        <p className="text-xs text-chanakya-slate">{roleMeta.hint}</p>
       </div>
 
-      {/* Error Alert */}
+      {/* Authentication Mode Tabs */}
+      <div className="grid grid-cols-2 p-1 rounded-xl bg-chanakya-soft-grey dark:bg-slate-800/80 border border-chanakya-border dark:border-slate-700 text-xs font-semibold">
+        <button
+          type="button"
+          onClick={() => {
+            setAuthMode('password');
+            setError(null);
+          }}
+          className={`py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+            authMode === 'password'
+              ? 'bg-white dark:bg-chanakya-dark-surface text-chanakya-navy dark:text-white shadow-xs'
+              : 'text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white'
+          }`}
+        >
+          <Lock className="w-3.5 h-3.5" />
+          <span>Password Login</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setAuthMode('otp');
+            setError(null);
+          }}
+          className={`py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+            authMode === 'otp'
+              ? 'bg-white dark:bg-chanakya-dark-surface text-chanakya-navy dark:text-white shadow-xs'
+              : 'text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white'
+          }`}
+        >
+          <KeyRound className="w-3.5 h-3.5" />
+          <span>Mail OTP Login</span>
+        </button>
+      </div>
+
       {error && (
         <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2 animate-fade-in">
           <AlertCircle className="w-4 h-4 shrink-0" />
@@ -151,97 +224,160 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
         </div>
       )}
 
-      {/* Login Form */}
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Email Field */}
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-chanakya-text dark:text-slate-200">
-            {roleMeta.emailLabel}
-          </label>
-          <div className="relative">
-            <Mail className="w-4 h-4 absolute left-3.5 top-3 text-chanakya-slate" />
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={roleMeta.placeholder}
-              className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border rounded-xl text-chanakya-text dark:text-white focus:outline-none focus:border-chanakya-blue dark:focus:border-chanakya-gold shadow-xs transition-all"
-              required
-            />
-          </div>
+      {otpDeliveryInfo && authMode === 'otp' && (
+        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex items-start gap-2 animate-fade-in">
+          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+          <span>{otpDeliveryInfo}</span>
         </div>
+      )}
 
-        {/* Password Field */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
+      {authMode === 'password' ? (
+        <form onSubmit={handlePasswordSubmit} className="space-y-4">
+          <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-chanakya-text dark:text-slate-200">
-              Password
+              {roleMeta.emailLabel}
             </label>
-            <Link
-              to="/auth/forgot-password"
-              className="text-xs text-chanakya-blue dark:text-chanakya-gold hover:underline font-medium"
-            >
-              Forgot password?
-            </Link>
+            <div className="relative">
+              <Mail className="w-4 h-4 absolute left-3.5 top-3 text-chanakya-slate" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={roleMeta.placeholder}
+                className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border rounded-xl text-chanakya-text dark:text-white focus:outline-none focus:border-chanakya-blue dark:focus:border-chanakya-gold shadow-xs transition-all"
+                required
+              />
+            </div>
           </div>
-          <div className="relative">
-            <Lock className="w-4 h-4 absolute left-3.5 top-3 text-chanakya-slate" />
-            <input
-              type={showPassword ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full pl-10 pr-10 py-2.5 text-xs sm:text-sm bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border rounded-xl text-chanakya-text dark:text-white focus:outline-none focus:border-chanakya-blue dark:focus:border-chanakya-gold shadow-xs transition-all"
-              required
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-3 text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-            >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
 
-        {/* Remember Me */}
-        <div className="flex items-center justify-between text-xs">
-          <label className="flex items-center gap-2 cursor-pointer text-chanakya-slate">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="rounded text-chanakya-blue focus:ring-0"
-            />
-            <span>Remember this device</span>
-          </label>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-chanakya-text dark:text-slate-200">
+                Password
+              </label>
+              <Link
+                to="/auth/forgot-password"
+                className="text-xs text-chanakya-blue dark:text-chanakya-gold hover:underline font-medium"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <div className="relative">
+              <Lock className="w-4 h-4 absolute left-3.5 top-3 text-chanakya-slate" />
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="w-full pl-10 pr-10 py-2.5 text-xs sm:text-sm bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border rounded-xl text-chanakya-text dark:text-white focus:outline-none focus:border-chanakya-blue dark:focus:border-chanakya-gold shadow-xs transition-all"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3.5 top-3 text-chanakya-slate hover:text-chanakya-navy dark:hover:text-white"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
 
           <button
-            type="button"
-            onClick={handleAutofillDemo}
-            className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline flex items-center gap-1"
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-chanakya-navy hover:bg-chanakya-navy-light text-white dark:bg-chanakya-gold dark:hover:bg-chanakya-gold-hover dark:text-chanakya-navy shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-75"
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            Autofill Demo
+            {loading ? (
+              <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+            ) : (
+              <span>Sign In to {roleMeta.title}</span>
+            )}
           </button>
-        </div>
+        </form>
+      ) : (
+        <form onSubmit={handleVerifyOtpSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-chanakya-text dark:text-slate-200">
+              {roleMeta.emailLabel}
+            </label>
+            <div className="relative">
+              <Mail className="w-4 h-4 absolute left-3.5 top-3 text-chanakya-slate" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setOtpSent(false);
+                  setOtpCode('');
+                }}
+                placeholder={roleMeta.placeholder}
+                className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border rounded-xl text-chanakya-text dark:text-white focus:outline-none focus:border-chanakya-blue dark:focus:border-chanakya-gold shadow-xs transition-all"
+                required
+              />
+            </div>
+          </div>
 
-        {/* Submit Button */}
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-chanakya-navy hover:bg-chanakya-navy-light text-white dark:bg-chanakya-gold dark:hover:bg-chanakya-gold-hover dark:text-chanakya-navy shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-75"
-        >
-          {loading ? (
-            <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+          {!otpSent ? (
+            <button
+              type="button"
+              onClick={handleRequestOtp}
+              disabled={loading}
+              className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-chanakya-navy hover:bg-chanakya-navy-light text-white dark:bg-chanakya-gold dark:hover:bg-chanakya-gold-hover dark:text-chanakya-navy shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-75"
+            >
+              {loading ? (
+                <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <span>Send 6-Digit Mail OTP</span>
+              )}
+            </button>
           ) : (
-            <span>Sign In to {roleMeta.title}</span>
-          )}
-        </button>
-      </form>
+            <>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-chanakya-text dark:text-slate-200">
+                    6-Digit Email Verification Code
+                  </label>
+                  <button
+                    type="button"
+                    disabled={cooldown > 0 || loading}
+                    onClick={handleRequestOtp}
+                    className="text-xs font-semibold text-chanakya-blue dark:text-chanakya-gold hover:underline disabled:opacity-50"
+                  >
+                    {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
+                  </button>
+                </div>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 absolute left-3.5 top-3 text-chanakya-slate" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Enter 6-digit code"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-mono tracking-[0.35em] bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border rounded-xl text-chanakya-text dark:text-white focus:outline-none focus:border-chanakya-blue dark:focus:border-chanakya-gold shadow-xs"
+                    required
+                  />
+                </div>
+              </div>
 
-      {/* Registration Link */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-75"
+              >
+                {loading ? (
+                  <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <span>Verify Mail OTP & Sign In</span>
+                )}
+              </button>
+            </>
+          )}
+        </form>
+      )}
+
       {roleMeta.registerLink ? (
         <div className="text-center text-xs text-chanakya-slate pt-2 border-t border-chanakya-border dark:border-chanakya-dark-border">
           <span>Don't have a registered scholar account? </span>
@@ -249,14 +385,14 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
             to={roleMeta.registerLink}
             className="font-semibold text-chanakya-blue dark:text-chanakya-gold hover:underline"
           >
-            Complete Registration
+            Complete Registration with Email OTP
           </Link>
         </div>
       ) : (
         <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
           <span>
-            Administrator access is restricted to verified university officials. Public registration is prohibited per university cyber security guidelines.
+            Administrator access is restricted to verified university officials. Public registration is prohibited per institutional security policy.
           </span>
         </div>
       )}

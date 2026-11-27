@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../../stores/useAppStore';
+import { api } from '../../services/api';
 import { 
   Settings, 
   User, 
@@ -30,6 +31,32 @@ export const SettingsPage: React.FC = () => {
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [paperMatches, setPaperMatches] = useState(true);
   const [discussionReplies, setDiscussionReplies] = useState(true);
+
+  // Security password change state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwdFeedback, setPwdFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [pwdSaving, setPwdSaving] = useState(false);
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdFeedback(null);
+    if (newPassword.length < 8) {
+      setPwdFeedback({ type: 'error', text: 'New password must be at least 8 characters long.' });
+      return;
+    }
+    setPwdSaving(true);
+    try {
+      const res = await api.changePassword(currentPassword, newPassword);
+      setPwdFeedback({ type: 'success', text: res.message || 'Password updated cleanly.' });
+      setCurrentPassword('');
+      setNewPassword('');
+    } catch (err: any) {
+      setPwdFeedback({ type: 'error', text: err?.message || 'Unable to change password.' });
+    } finally {
+      setPwdSaving(false);
+    }
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -312,13 +339,25 @@ export const SettingsPage: React.FC = () => {
             Password modification and university single-sign-on (SSO) credentials:
           </p>
 
-          <form onSubmit={(e) => { e.preventDefault(); alert('Password updated in local demo state.'); }} className="space-y-3 max-w-md text-xs">
+          <form onSubmit={handlePasswordChange} className="space-y-3 max-w-md text-xs">
+            {pwdFeedback && (
+              <div className={`p-3 rounded-xl border text-xs ${
+                pwdFeedback.type === 'success'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+              }`}>
+                {pwdFeedback.text}
+              </div>
+            )}
             <div>
               <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
                 Current Password
               </label>
               <input
                 type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="••••••••"
                 className="w-full px-3 py-2 rounded-xl bg-chanakya-soft-grey dark:bg-slate-800 border border-chanakya-border text-chanakya-text dark:text-white"
               />
@@ -326,10 +365,14 @@ export const SettingsPage: React.FC = () => {
 
             <div>
               <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
-                New Password
+                New Password (min 8 chars)
               </label>
               <input
                 type="password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
                 className="w-full px-3 py-2 rounded-xl bg-chanakya-soft-grey dark:bg-slate-800 border border-chanakya-border text-chanakya-text dark:text-white"
               />
@@ -337,9 +380,10 @@ export const SettingsPage: React.FC = () => {
 
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light"
+              disabled={pwdSaving}
+              className="px-4 py-2 rounded-xl font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light disabled:opacity-60"
             >
-              Update Password
+              {pwdSaving ? 'Updating Password...' : 'Update Password'}
             </button>
           </form>
         </div>

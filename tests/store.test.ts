@@ -1,40 +1,43 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useAppStore } from '../src/stores/useAppStore';
 
 describe('Chanakya Research Commons State Store', () => {
-  it('initializes with default demo accounts and 4 roles', () => {
-    const { result } = renderHook(() => useAppStore());
-    expect(result.current.currentUser).toBeDefined();
-    expect(['student', 'faculty', 'researcher', 'admin']).toContain(result.current.currentUser?.role);
+  beforeEach(() => {
+    localStorage.clear();
   });
 
-  it('switches roles smoothly between student, faculty, researcher, admin', () => {
+  it('starts unauthenticated when no session token is stored', () => {
+    const { result } = renderHook(() => useAppStore());
+    expect(result.current.currentUser).toBeNull();
+  });
+
+  it('sets authenticated user session and logs out cleanly', async () => {
     const { result } = renderHook(() => useAppStore());
 
     act(() => {
-      result.current.setCurrentUser('faculty');
+      result.current.setAuthSession(
+        {
+          id: 'usr-faculty-001',
+          name: 'Prof. H. S. Subramanya',
+          email: 'h.subramanya@chanakyauniversity.edu.in',
+          role: 'faculty',
+          department: 'Biosciences',
+          designation: 'Pro Vice-Chancellor & Dean',
+        },
+        'jwt-test-token-123'
+      );
     });
+
     expect(result.current.currentUser?.role).toBe('faculty');
     expect(result.current.currentUser?.name).toBe('Prof. H. S. Subramanya');
+    expect(localStorage.getItem('crc_auth_token')).toBe('jwt-test-token-123');
 
-    act(() => {
-      result.current.setCurrentUser('researcher');
+    await act(async () => {
+      await result.current.logout();
     });
-    expect(result.current.currentUser?.role).toBe('researcher');
-    expect(result.current.currentUser?.name).toBe('Dr. Krishna Kurthkoti');
-
-    act(() => {
-      result.current.setCurrentUser('admin');
-    });
-    expect(result.current.currentUser?.role).toBe('admin');
-    expect(result.current.currentUser?.name).toBe('Dr. Sushant T. Joshi');
-
-    act(() => {
-      result.current.setCurrentUser('student');
-    });
-    expect(result.current.currentUser?.role).toBe('student');
-    expect(result.current.currentUser?.name).toBe('Ananya Deshpande');
+    expect(result.current.currentUser).toBeNull();
+    expect(localStorage.getItem('crc_auth_token')).toBeNull();
   });
 
   it('toggles paper save status and persists savedByCount', () => {
@@ -49,7 +52,6 @@ describe('Chanakya Research Commons State Store', () => {
     const updatedPaper = result.current.papers.find(p => p.id === paperId);
     expect(!!updatedPaper?.isSaved).toBe(!initialSaved);
 
-    // Toggle back
     act(() => {
       result.current.toggleSavePaper(paperId);
     });
@@ -58,10 +60,19 @@ describe('Chanakya Research Commons State Store', () => {
     expect(restoredPaper?.savedByCount).toBe(initialCount);
   });
 
-  it('adds and upvotes community posts', () => {
+  it('adds and upvotes community posts for authenticated user', () => {
     const { result } = renderHook(() => useAppStore());
-    const initialPostCount = result.current.posts.length;
+    act(() => {
+      result.current.setAuthSession({
+        id: 'usr-student-001',
+        name: 'Ananya Deshpande',
+        email: 'ananya@chanakyauniversity.edu.in',
+        role: 'student',
+        department: 'Computer Science & Engineering',
+      });
+    });
 
+    const initialPostCount = result.current.posts.length;
     let newPost: any;
     act(() => {
       newPost = result.current.addPost({
@@ -74,7 +85,6 @@ describe('Chanakya Research Commons State Store', () => {
     expect(newPost).toBeDefined();
     expect(result.current.posts.length).toBe(initialPostCount + 1);
 
-    // Test upvote
     const postId = newPost!.id;
     const initialVotes = newPost!.upvotes;
     act(() => {
@@ -100,14 +110,12 @@ describe('Chanakya Research Commons State Store', () => {
     expect(newCol).toBeDefined();
     expect(result.current.collections.length).toBe(initialColCount + 1);
 
-    // Add paper to collection
     const samplePaperId = result.current.papers[0].id;
     act(() => {
       result.current.addPaperToCollection(newCol.id, samplePaperId);
     });
     expect(result.current.collections.find(c => c.id === newCol.id)?.paperIds).toContain(samplePaperId);
 
-    // Delete collection
     act(() => {
       result.current.deleteCollection(newCol.id);
     });
@@ -123,8 +131,7 @@ describe('Chanakya Research Commons State Store', () => {
       result.current.sendAssistantMessage('Explain drug repurposing models at Chanakya University.');
     });
     const updatedConv = result.current.conversations.find(c => c.id === result.current.activeConversationId);
-    
-    // User message + Assistant message added
+
     expect(updatedConv?.messages.length).toBe(initialMsgCount + 2);
     const lastMsg = updatedConv?.messages[updatedConv.messages.length - 1];
     expect(lastMsg?.sender).toBe('assistant');

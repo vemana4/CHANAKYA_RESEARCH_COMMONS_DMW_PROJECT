@@ -28,7 +28,7 @@ import { ChanakyaAnnouncementTicker } from '../../components/news/ChanakyaAnnoun
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { papers, members, trends, setCurrentUser } = useAppStore();
+  const { papers, members, trends, currentUser } = useAppStore();
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -41,11 +41,14 @@ export const LandingPage: React.FC = () => {
   };
 
   const handleQuickRole = (role: UserRole) => {
-    setCurrentUser(role);
-    if (role === 'admin') navigate('/admin/dashboard');
-    else if (role === 'faculty') navigate('/faculty/dashboard');
-    else if (role === 'researcher') navigate('/researcher/dashboard');
-    else navigate('/student/dashboard');
+    if (currentUser?.role === role) {
+      if (role === 'admin') navigate('/admin/dashboard');
+      else if (role === 'faculty') navigate('/faculty/dashboard');
+      else if (role === 'researcher') navigate('/researcher/dashboard');
+      else navigate('/student/dashboard');
+      return;
+    }
+    navigate(`/auth/${role}/login`);
   };
 
   return (

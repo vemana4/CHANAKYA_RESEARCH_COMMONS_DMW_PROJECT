@@ -55,6 +55,12 @@ class OperationalDatabase:
             return
         try:
             with httpx.Client(timeout=4.0) as client:
+                # Users
+                resp = client.get(f"{settings.SUPABASE_URL}/rest/v1/users?select=*&limit=1000", headers=self.supabase_headers)
+                if resp.status_code == 200:
+                    for u in resp.json():
+                        if u.get("id") and u.get("email"):
+                            self.users[u["id"]] = u
                 # Papers
                 resp = client.get(f"{settings.SUPABASE_URL}/rest/v1/papers?select=*&limit=1000", headers=self.supabase_headers)
                 if resp.status_code == 200:
@@ -64,9 +70,55 @@ class OperationalDatabase:
                 resp = client.get(f"{settings.SUPABASE_URL}/rest/v1/profiles?select=*&limit=500", headers=self.supabase_headers)
                 if resp.status_code == 200:
                     for prof in resp.json():
-                        self.profiles[prof["user_id"]] = prof
+                        if prof.get("user_id"):
+                            self.profiles[prof["user_id"]] = prof
         except Exception as e:
             print(f"[OperationalDatabase] Supabase sync notice: {e}")
+
+    def find_user_by_email(self, email: str) -> Optional[Dict[str, Any]]:
+        """Look up user locally and refresh from Supabase if not cached on this worker."""
+        target = (email or "").strip().lower()
+        if not target:
+            return None
+        for u in self.users.values():
+            if u.get("email", "").strip().lower() == target:
+                return u
+        if self.supabase_headers and settings.SUPABASE_URL:
+            try:
+                with httpx.Client(timeout=3.5) as client:
+                    resp = client.get(
+                        f"{settings.SUPABASE_URL}/rest/v1/users",
+                        headers=self.supabase_headers,
+                        params={"email": f"ilike.{target}", "select": "*", "limit": "1"},
+                    )
+                    if resp.status_code == 200:
+                        rows = resp.json()
+                        if rows:
+                            u = rows[0]
+                            self.users[u["id"]] = u
+                            return u
+            except Exception as e:
+                print(f"[OperationalDatabase] Supabase user lookup note: {e}")
+        return None
+
+    def sync_user_account(self, user_record: Dict[str, Any], profile_record: Dict[str, Any]):
+        """Sync user + profile records to Supabase users/profiles tables."""
+        self.mutate_supabase("users", {
+            "id": user_record["id"],
+            "email": user_record["email"],
+            "password_hash": user_record["password_hash"],
+            "role": user_record["role"],
+            "status": user_record.get("status", "active"),
+        })
+        self.mutate_supabase("profiles", {
+            "user_id": user_record["id"],
+            "name": profile_record.get("name", "Scholar"),
+            "role": user_record["role"],
+            "department": profile_record.get("department", "Computer Science & Engineering"),
+            "designation": profile_record.get("designation", ""),
+            "research_interests": profile_record.get("research_interests", []),
+            "bio": profile_record.get("bio", ""),
+        })
 
     def mutate_supabase(self, table: str, payload: Any):
         """Fire-and-forget or synchronous push of mutations to Supabase cloud."""

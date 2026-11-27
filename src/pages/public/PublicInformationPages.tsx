@@ -268,8 +268,8 @@ export const HelpCentrePage: React.FC = () => {
       a: 'Yes. Visit the Member Directory or any scholar profile and click "+ Follow" (MEMBER-01). Their new publications and discussion posts will appear in your "Following" feed.'
     },
     {
-      q: 'What role credentials can I use for demonstration?',
-      a: 'Preconfigured demo accounts are provided: Student (student@demo.edu), Faculty (faculty@demo.edu), Researcher (researcher@demo.edu), and Admin (admin@demo.edu). Password for all is demo123.'
+      q: 'How do I sign in or register an account?',
+      a: 'Select your track on the Sign In portal (/auth) to authenticate using your registered institutional email & password, or log in passwordlessly using a 6-digit Email OTP verification code sent to your inbox.'
     }
   ];
 

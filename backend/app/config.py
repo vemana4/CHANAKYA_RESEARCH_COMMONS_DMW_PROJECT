@@ -97,6 +97,19 @@ class Settings(BaseSettings):
     R2_ENDPOINT_URL: Optional[str] = os.getenv("R2_ENDPOINT_URL", None)
     R2_PUBLIC_URL: Optional[str] = os.getenv("R2_PUBLIC_URL", None)
 
+    # Real Email & Mail OTP Delivery (SMTP / Resend / Supabase Auth OTP)
+    SMTP_HOST: Optional[str] = os.getenv("SMTP_HOST", None)
+    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+    SMTP_USER: Optional[str] = os.getenv("SMTP_USER", None)
+    SMTP_PASSWORD: Optional[str] = os.getenv("SMTP_PASSWORD", None)
+    SMTP_FROM: Optional[str] = os.getenv("SMTP_FROM", None)
+    SMTP_USE_TLS: bool = os.getenv("SMTP_USE_TLS", "true").lower() == "true"
+    RESEND_API_KEY: Optional[str] = os.getenv("RESEND_API_KEY", None)
+    RESEND_FROM: Optional[str] = os.getenv("RESEND_FROM", "Chanakya Research Commons <onboarding@resend.dev>")
+    OTP_EXPIRY_SECONDS: int = int(os.getenv("OTP_EXPIRY_SECONDS", "600"))
+    OTP_COOLDOWN_SECONDS: int = int(os.getenv("OTP_COOLDOWN_SECONDS", "30"))
+    OTP_MAX_ATTEMPTS: int = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
+
     # Ingestion user agent
     USER_AGENT: str = "ChanakyaResearchCommons/1.0 (academic-project; chanakyauniversity.edu.in)"
 

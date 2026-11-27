@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { 
   UserProfile, 
   UserRole, 
+  UniversitySchool,
   ResearchPaper, 
   CommunityPost, 
   Collection, 
@@ -14,7 +15,6 @@ import {
   UniversityAnnouncement
 } from '../types';
 import { 
-  DEMO_USERS, 
   MOCK_MEMBERS, 
   MOCK_PAPERS, 
   MOCK_POSTS, 
@@ -79,9 +79,22 @@ function setStorage<T>(key: string, value: T): void {
 type Listener = () => void;
 const listeners = new Set<Listener>();
 
-// Initialize in-memory state
+function getInitialAuthenticatedUser(): UserProfile | null {
+  try {
+    const token = localStorage.getItem('crc_auth_token');
+    const saved = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
+    if (token && saved) {
+      return JSON.parse(saved) as UserProfile;
+    }
+  } catch {
+    // ignore invalid JSON
+  }
+  return null;
+}
+
+// Initialize in-memory state cleanly (no default unauthenticated demo persona)
 let globalState: AppState = {
-  currentUser: getStorage<UserProfile | null>(STORAGE_KEYS.CURRENT_USER, DEMO_USERS.student),
+  currentUser: getInitialAuthenticatedUser(),
   theme: (getStorage<string>(STORAGE_KEYS.THEME, 'light') as 'light' | 'dark'),
   papers: getStorage<ResearchPaper[]>(STORAGE_KEYS.PAPERS, MOCK_PAPERS),
   posts: getStorage<CommunityPost[]>(STORAGE_KEYS.POSTS, MOCK_POSTS),
@@ -144,6 +157,49 @@ async function hydrateFromBackend() {
   } catch (e) {
     console.warn('[Hydration] Backend announcements fetch skipped, using cached/mock');
   }
+
+  if (api.getToken()) {
+    try {
+      const me = await api.getMe();
+      if (me && me.id) {
+        const existingMeMember = globalState.members.find(
+          (m) => m.id === me.id || m.email.toLowerCase() === String(me.email || '').toLowerCase()
+        );
+        const mappedUser: UserProfile = {
+          id: me.id,
+          name: me.name || existingMeMember?.name || 'University Member',
+          email: me.email,
+          role: me.role,
+          school: (me.school as UniversitySchool) || existingMeMember?.school || 'School of Engineering',
+          department: me.department || existingMeMember?.department || 'Computer Science & Engineering',
+          designationOrProgram:
+            me.designation || existingMeMember?.designationOrProgram || `${me.role} Scholar`,
+          avatar:
+            me.avatar ||
+            existingMeMember?.avatar ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(me.name || 'CU')}&background=002561&color=fff`,
+          bio: me.bio || existingMeMember?.bio || '',
+          joinedDate: existingMeMember?.joinedDate || '2026-11-22',
+          researchInterests: me.research_interests || existingMeMember?.researchInterests || [],
+          publicationCount: me.publications_count ?? existingMeMember?.publicationCount ?? 0,
+          citationCount: existingMeMember?.citationCount ?? 0,
+          followersCount: existingMeMember?.followersCount ?? 0,
+          followingCount: existingMeMember?.followingCount ?? 0,
+          status: 'active',
+          isVerified: me.email_verified ?? true,
+        };
+        globalState.currentUser = mappedUser;
+        setStorage(STORAGE_KEYS.CURRENT_USER, mappedUser);
+        notifyListeners();
+      }
+    } catch {
+      // Invalid or expired JWT: clear stale local session
+      api.clearTokens();
+      globalState.currentUser = null;
+      localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+      notifyListeners();
+    }
+  }
 }
 
 // Trigger initial hydration
@@ -161,14 +217,53 @@ export function useAppStore() {
   }, []);
 
   // Actions
-  const setCurrentUser = (roleOrUser: UserRole | UserProfile | null) => {
-    if (typeof roleOrUser === 'string') {
-      globalState.currentUser = DEMO_USERS[roleOrUser] || null;
+  const setCurrentUser = (user: UserProfile | null) => {
+    globalState.currentUser = user;
+    if (user) {
+      setStorage(STORAGE_KEYS.CURRENT_USER, user);
     } else {
-      globalState.currentUser = roleOrUser;
+      localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
     }
-    setStorage(STORAGE_KEYS.CURRENT_USER, globalState.currentUser);
     notifyListeners();
+  };
+
+  const setAuthSession = (backendUser: any, accessToken?: string) => {
+    if (accessToken) {
+      api.setToken(accessToken);
+    }
+    const existingMember = globalState.members.find(
+      (m) => m.id === backendUser.id || m.email.toLowerCase() === String(backendUser.email || '').toLowerCase()
+    );
+    const profile: UserProfile = {
+      id: backendUser.id,
+      name: backendUser.name || existingMember?.name || 'University Member',
+      email: backendUser.email,
+      role: backendUser.role,
+      school: (backendUser.school as UniversitySchool) || existingMember?.school || 'School of Engineering',
+      department: backendUser.department || existingMember?.department || 'Computer Science & Engineering',
+      designationOrProgram:
+        backendUser.designation || existingMember?.designationOrProgram || `${backendUser.role} Scholar`,
+      avatar:
+        backendUser.avatar ||
+        existingMember?.avatar ||
+        `https://ui-avatars.com/api/?name=${encodeURIComponent(backendUser.name || 'CU')}&background=002561&color=fff`,
+      bio: backendUser.bio || existingMember?.bio || '',
+      joinedDate: existingMember?.joinedDate || new Date().toISOString().split('T')[0],
+      researchInterests: backendUser.research_interests || existingMember?.researchInterests || [],
+      publicationCount: backendUser.publications_count ?? existingMember?.publicationCount ?? 0,
+      citationCount: existingMember?.citationCount ?? 0,
+      followersCount: existingMember?.followersCount ?? 0,
+      followingCount: existingMember?.followingCount ?? 0,
+      status: 'active',
+      isVerified: backendUser.email_verified ?? true,
+    };
+    setCurrentUser(profile);
+    return profile;
+  };
+
+  const logout = async () => {
+    await api.logout();
+    setCurrentUser(null);
   };
 
   const toggleTheme = () => {
@@ -759,6 +854,8 @@ export function useAppStore() {
   return {
     ...globalState,
     setCurrentUser,
+    setAuthSession,
+    logout,
     toggleTheme,
     toggleSavePaper,
     updatePaperNotes,

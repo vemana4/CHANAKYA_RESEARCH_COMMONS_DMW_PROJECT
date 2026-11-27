@@ -17,14 +17,10 @@ import {
   ShieldAlert, 
   FileText, 
   ExternalLink,
-  GraduationCap,
-  Award,
-  Microscope,
+  LogOut,
   ShieldCheck,
-  FolderOpen,
   Newspaper
 } from 'lucide-react';
-import { UserRole } from '../../types';
 
 interface SidebarProps {
   isOpen?: boolean;
@@ -32,7 +28,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
-  const { currentUser, setCurrentUser } = useAppStore();
+  const { currentUser, logout } = useAppStore();
   const navigate = useNavigate();
 
   const role = currentUser?.role || 'student';
@@ -78,13 +74,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
 
   const navItems = role === 'admin' ? adminNavItems : standardNavItems;
 
-  const handleRoleSwitch = (newRole: UserRole) => {
-    setCurrentUser(newRole);
-    if (newRole === 'admin') navigate('/admin/dashboard');
-    else if (newRole === 'faculty') navigate('/faculty/dashboard');
-    else if (newRole === 'researcher') navigate('/researcher/dashboard');
-    else navigate('/student/dashboard');
+  const handleSignOut = async () => {
+    await logout();
     if (onClose) onClose();
+    navigate('/auth');
   };
 
   return (
@@ -139,62 +132,29 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           })}
         </div>
 
-        {/* Bottom Panel: Interactive Role Switcher & Reference Link */}
-        <div className="p-3 border-t border-chanakya-border dark:border-chanakya-dark-border bg-chanakya-soft-grey/40 dark:bg-chanakya-dark-surface-secondary/40">
-          <div className="text-[11px] font-semibold text-chanakya-slate mb-2 flex items-center justify-between">
-            <span>Quick Role Switcher</span>
-            <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono">Demo Mode</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5 mb-3">
-            <button
-              onClick={() => handleRoleSwitch('student')}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
-                role === 'student'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-slate-800 text-chanakya-text dark:text-slate-300 border border-chanakya-border dark:border-slate-700 hover:border-blue-400'
-              }`}
-            >
-              <GraduationCap className="w-3.5 h-3.5" />
-              <span>Student</span>
-            </button>
-
-            <button
-              onClick={() => handleRoleSwitch('faculty')}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
-                role === 'faculty'
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-slate-800 text-chanakya-text dark:text-slate-300 border border-chanakya-border dark:border-slate-700 hover:border-amber-400'
-              }`}
-            >
-              <Award className="w-3.5 h-3.5" />
-              <span>Faculty</span>
-            </button>
-
-            <button
-              onClick={() => handleRoleSwitch('researcher')}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
-                role === 'researcher'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-slate-800 text-chanakya-text dark:text-slate-300 border border-chanakya-border dark:border-slate-700 hover:border-indigo-400'
-              }`}
-            >
-              <Microscope className="w-3.5 h-3.5" />
-              <span>Researcher</span>
-            </button>
-
-            <button
-              onClick={() => handleRoleSwitch('admin')}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
-                role === 'admin'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-slate-800 text-chanakya-text dark:text-slate-300 border border-chanakya-border dark:border-slate-700 hover:border-rose-400'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Admin</span>
-            </button>
-          </div>
+        {/* Bottom Panel: Verified Session Identity & Reference Link */}
+        <div className="p-3 border-t border-chanakya-border dark:border-chanakya-dark-border bg-chanakya-soft-grey/40 dark:bg-chanakya-dark-surface-secondary/40 space-y-2.5">
+          {currentUser && (
+            <div className="p-2.5 rounded-xl bg-white dark:bg-slate-800/80 border border-chanakya-border/70 dark:border-slate-700/70 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-chanakya-navy dark:text-white truncate">
+                  {currentUser.name}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  <ShieldCheck className="w-3 h-3" />
+                  Verified
+                </span>
+              </div>
+              <p className="text-[10px] text-chanakya-slate truncate">{currentUser.email}</p>
+              <button
+                onClick={handleSignOut}
+                className="w-full mt-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          )}
 
           <a
             href="https://chanakyauniversity.edu.in"
