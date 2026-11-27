@@ -10,7 +10,10 @@ export const MainLayout: React.FC = () => {
   const { currentUser } = useAppStore();
   const location = useLocation();
 
-  if (!currentUser) {
+  const protectedPrefixes = ['/student', '/faculty', '/researcher', '/admin'];
+  const isProtectedRoute = protectedPrefixes.some((prefix) => location.pathname.startsWith(prefix));
+
+  if (!currentUser && isProtectedRoute) {
     return <Navigate to="/auth" replace state={{ from: location }} />;
   }
 
