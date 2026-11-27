@@ -182,4 +182,38 @@ describe('Chanakya Research Commons State Store', () => {
     const afterDelete = result.current.posts.find(p => p.id === postId);
     expect(afterDelete?.comments.find(c => c.id === addedComm!.id)).toBeUndefined();
   });
+
+  it('syncs search result papers and toggles saved state for newly discovered papers', () => {
+    const { result } = renderHook(() => useAppStore());
+    const externalPaper = {
+      id: 'paper-search-ext-999',
+      title: 'Sub-millisecond Distributed Vector Index over R2 Parquet',
+      abstract: 'Evaluates hybrid BM25 + dense scoring.',
+      authors: ['Dr. Arjun Rao'],
+      school: 'School of Engineering' as const,
+      department: 'Computer Science & Engineering',
+      publicationYear: 2026,
+      source: 'arXiv' as const,
+      sources: ['arXiv' as const],
+      citationCount: 12,
+      savedByCount: 3,
+      isSaved: false,
+      primaryTopic: 'Information Retrieval',
+      keywords: ['Vector Search', 'Parquet'],
+      addedDate: '2026-11-27',
+      journalOrConference: 'arXiv Preprint',
+    };
+
+    act(() => {
+      result.current.syncPapers([externalPaper]);
+    });
+    expect(result.current.papers.find(p => p.id === externalPaper.id)).toBeDefined();
+
+    act(() => {
+      result.current.toggleSavePaper(externalPaper.id);
+    });
+    const saved = result.current.papers.find(p => p.id === externalPaper.id);
+    expect(saved?.isSaved).toBe(true);
+    expect(saved?.savedByCount).toBe(4);
+  });
 });

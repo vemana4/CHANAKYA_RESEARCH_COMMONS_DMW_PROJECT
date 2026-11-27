@@ -7,10 +7,19 @@ import { PaperCard } from '../src/components/papers/PaperCard';
 import { PostCard, PostCardSkeleton } from '../src/components/posts/PostCard';
 import { PostImageGallery } from '../src/components/posts/PostImageGallery';
 import { ProfilePhotoEditModal } from '../src/components/profile/ProfilePhotoEditModal';
+import { ProfileInsightsCard } from '../src/components/profile/ProfileInsightsCard';
 import { UniversityNewsSection } from '../src/components/news/UniversityNewsSection';
 import { ChanakyaSocialFollow, CHANAKYA_OFFICIAL_SOCIAL_LINKS } from '../src/components/common/ChanakyaSocialFollow';
-import { MOCK_PAPERS, MOCK_POSTS } from '../src/mock-data';
+import { MOCK_MEMBERS, MOCK_PAPERS, MOCK_POSTS } from '../src/mock-data';
 import { PostImage } from '../src/types';
+
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
 
 describe('Chanakya UI Components', () => {
   it('renders role badges correctly for all 4 personas', () => {
@@ -242,5 +251,41 @@ describe('Chanakya UI Components', () => {
     // Verify Phone Helpline / Contact
     const phoneLink = screen.getByLabelText('Contact');
     expect(phoneLink).toHaveAttribute('href', 'https://chanakyauniversity.edu.in/contact/');
+  });
+
+  it('renders ProfileInsightsCard with Instagram-style metric filters and timeframe controls', () => {
+    const sampleMember = MOCK_MEMBERS[1];
+    const samplePosts = [
+      {
+        ...MOCK_POSTS[0],
+        authorId: sampleMember.id,
+        authorName: sampleMember.name,
+        upvotes: 18,
+        shares: 4,
+      },
+    ];
+
+    render(
+      <BrowserRouter>
+        <ProfileInsightsCard
+          member={sampleMember}
+          memberPosts={samplePosts}
+          allPosts={samplePosts}
+          onViewPostsTab={() => {}}
+        />
+      </BrowserRouter>
+    );
+
+    expect(screen.getByText(/Engagement & Community Performance/i)).toBeInTheDocument();
+    expect(screen.getByText('Last 7 Days')).toBeInTheDocument();
+    expect(screen.getByText('Last 30 Days')).toBeInTheDocument();
+    expect(screen.getByText('Likes Received')).toBeInTheDocument();
+    expect(screen.getByText('Comments Got')).toBeInTheDocument();
+    expect(screen.getByText('Shares Got')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Likes Received'));
+    expect(screen.getByText('Show All Metrics')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('By Post'));
+    expect(screen.getByText(/Post-by-Post Engagement Comparison/i)).toBeInTheDocument();
   });
 });

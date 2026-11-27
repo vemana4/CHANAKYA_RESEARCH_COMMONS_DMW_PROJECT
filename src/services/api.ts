@@ -542,6 +542,10 @@ class ApiService {
   }
 
   // --- F3 Library Notes, Collections & Save Actions ---
+  async getLibrary() {
+    return this.request<{ total_saved: number; papers: any[] }>('/library');
+  }
+
   async savePaper(paperId: string) {
     return this.request<{ message: string; saved: boolean; saved_by_count?: number }>(
       `/papers/${encodeURIComponent(paperId)}/save`,

@@ -163,6 +163,30 @@ function mergePostsIntoStore(incomingPosts: CommunityPost[]) {
   notifyListeners();
 }
 
+function mergePapersIntoStore(incomingPapers: ResearchPaper[], markMissingSavedFalse = false) {
+  const existingMap = new Map(globalState.papers.map((p) => [p.id, p]));
+  incomingPapers.forEach((ip) => {
+    const existing = existingMap.get(ip.id);
+    if (existing) {
+      const savedFlag = markMissingSavedFalse
+        ? Boolean(ip.isSaved)
+        : Boolean(existing.isSaved || ip.isSaved);
+      existingMap.set(ip.id, {
+        ...existing,
+        ...ip,
+        isSaved: savedFlag,
+        notes: existing.notes ?? ip.notes,
+        savedByCount: Math.max(Number(existing.savedByCount || 0), Number(ip.savedByCount || 0)),
+      });
+    } else {
+      existingMap.set(ip.id, ip);
+    }
+  });
+  globalState.papers = Array.from(existingMap.values());
+  setStorage(STORAGE_KEYS.PAPERS, globalState.papers);
+  notifyListeners();
+}
+
 // Hydrate canonical papers and announcements live from backend API
 let hasHydrated = false;
 async function hydrateFromBackend() {
@@ -191,8 +215,7 @@ async function hydrateFromBackend() {
         addedDate: p.created_at ? p.created_at.split('T')[0] : '2026-11-20',
         journalOrConference: 'Chanakya University Research Repository'
       }));
-      globalState.papers = mapped;
-      notifyListeners();
+      mergePapersIntoStore(mapped);
     }
   } catch (e) {
     console.warn('[Hydration] Backend offline, falling back to local dataset');
@@ -252,6 +275,21 @@ async function hydrateFromBackend() {
         globalState.currentUser = mappedUser;
         setStorage(STORAGE_KEYS.CURRENT_USER, mappedUser);
         notifyListeners();
+
+        // Hydrate user's saved library flags from backend
+        api.getLibrary()
+          .then((libRes) => {
+            if (Array.isArray(libRes?.papers)) {
+              const savedIds = new Set(libRes.papers.map((p: any) => p.id));
+              globalState.papers = globalState.papers.map((p) => ({
+                ...p,
+                isSaved: savedIds.has(p.id) || Boolean(p.isSaved),
+              }));
+              setStorage(STORAGE_KEYS.PAPERS, globalState.papers);
+              notifyListeners();
+            }
+          })
+          .catch(() => {});
       }
     } catch {
       // Invalid or expired JWT: clear stale local session
@@ -482,6 +520,10 @@ export function useAppStore() {
 
   const syncPosts = (incomingPosts: CommunityPost[]) => {
     mergePostsIntoStore(incomingPosts);
+  };
+
+  const syncPapers = (incomingPapers: ResearchPaper[]) => {
+    mergePapersIntoStore(incomingPapers);
   };
 
   const sharePost = (postId: string) => {
@@ -1116,6 +1158,7 @@ export function useAppStore() {
     logout,
     toggleTheme,
     toggleSavePaper,
+    syncPapers,
     updatePaperNotes,
     addPaper,
     toggleFollowTopic,

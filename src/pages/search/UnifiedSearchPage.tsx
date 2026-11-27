@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { useAppStore } from '../../stores/useAppStore';
+import { useAppStore, mapBackendPost } from '../../stores/useAppStore';
 import { api } from '../../services/api';
 import { ResearchPaper, UserProfile, CommunityPost } from '../../types';
 import { PaperCard } from '../../components/papers/PaperCard';
@@ -28,7 +28,7 @@ export const UnifiedSearchPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get('q') || '';
 
-  const { papers, posts, members, toggleFollowMember } = useAppStore();
+  const { papers, posts, members, currentUser, toggleFollowMember, syncPapers, syncPosts } = useAppStore();
 
   const [query, setQuery] = useState(initialQuery);
   const [activeTab, setActiveTab] = useState<'external' | 'library' | 'researchers' | 'discussions'>('external');
@@ -93,43 +93,38 @@ export const UnifiedSearchPage: React.FC = () => {
       .search(query.trim(), mode, deptArg, yearArg)
       .then((res) => {
         if (!active || !res?.results) return;
+        const mappedExternal = (res.results.external_papers || []).map(mapBackendPaper);
+        const mappedLibrary = (res.results.university_library || []).map(mapBackendPaper);
+        const mappedResearchers = (res.results.members || []).map((m: any) => ({
+          id: m.id,
+          name: m.name || 'Scholar',
+          email: '',
+          role: m.role || 'researcher',
+          school: m.school || 'School of Engineering',
+          department: m.department || 'Computer Science & Engineering',
+          avatar: m.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(m.name || 'CU')}&background=002561&color=fff`,
+          designationOrProgram: m.designation || 'Scholar',
+          bio: `${m.designation || 'Researcher'} · ${m.department || 'Chanakya University'}`,
+          joinedDate: '2026-11-22',
+          researchInterests: m.research_interests || [],
+          publicationCount: m.publications_count || 0,
+          citationCount: 0,
+          followersCount: m.followers_count || 0,
+          followingCount: 0,
+          isVerified: true,
+        }));
+        const mappedDiscussions = (res.results.posts || []).map((post: any) =>
+          mapBackendPost(post, currentUser?.id)
+        );
+
+        syncPapers([...mappedExternal, ...mappedLibrary]);
+        syncPosts(mappedDiscussions);
+
         setLiveResults({
-          external: (res.results.external_papers || []).map(mapBackendPaper),
-          library: (res.results.university_library || []).map(mapBackendPaper),
-          researchers: (res.results.members || []).map((m: any) => ({
-            id: m.id,
-            name: m.name || 'Scholar',
-            email: '',
-            role: m.role || 'researcher',
-            school: m.school || 'School of Engineering',
-            department: m.department || 'Computer Science & Engineering',
-            avatar: m.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(m.name || 'CU')}&background=002561&color=fff`,
-            designationOrProgram: m.designation || 'Scholar',
-            bio: `${m.designation || 'Researcher'} · ${m.department || 'Chanakya University'}`,
-            joinedDate: '2026-11-22',
-            researchInterests: m.research_interests || [],
-            publicationCount: m.publications_count || 0,
-            citationCount: 0,
-            followersCount: m.followers_count || 0,
-            followingCount: 0,
-            isVerified: true,
-          })),
-          discussions: (res.results.posts || []).map((post: any) => ({
-            id: post.id,
-            authorId: post.author?.id || 'usr-student-001',
-            authorName: post.author?.name || 'Scholar',
-            authorRole: post.author?.role || 'researcher',
-            authorDept: post.author?.department || 'CSE',
-            school: 'School of Engineering' as const,
-            authorAvatar: '',
-            title: post.title,
-            content: post.content,
-            tags: post.tags || [],
-            upvotes: post.upvotes || 0,
-            comments: [],
-            createdAt: post.created_at || 'Recent',
-            contentType: 'discussion' as const,
-          })),
+          external: mappedExternal,
+          library: mappedLibrary,
+          researchers: mappedResearchers,
+          discussions: mappedDiscussions,
         });
         setSearchMeta({
           tookMs: res.metadata?.took_ms,
@@ -160,9 +155,13 @@ export const UnifiedSearchPage: React.FC = () => {
     setSearchParams({ q: topic });
   };
 
-  // Filtered External Papers (Live FastAPI MinHash/PageRank/TF-IDF -> local fallback)
+  const paperById = useMemo(() => new Map(papers.map((p) => [p.id, p])), [papers]);
+  const postById = useMemo(() => new Map(posts.map((p) => [p.id, p])), [posts]);
+  const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+
+  // Filtered External Papers (Live FastAPI MinHash/PageRank/TF-IDF -> overlaid with reactive store state)
   const filteredExternalPapers = useMemo(() => {
-    const base = liveResults ? liveResults.external : papers;
+    const base = liveResults ? liveResults.external.map((p) => paperById.get(p.id) || p) : papers;
     return base.filter((p) => {
       if (!liveResults) {
         const matchesQuery = !query || 
@@ -182,11 +181,22 @@ export const UnifiedSearchPage: React.FC = () => {
       if (sortBy === 'saved') return b.savedByCount - a.savedByCount;
       return 0;
     });
-  }, [liveResults, papers, query, schoolFilter, sourceFilter, yearFilter, sortBy]);
+  }, [liveResults, paperById, papers, query, schoolFilter, sourceFilter, yearFilter, sortBy]);
 
-  // Filtered University Library Papers
+  // Filtered University Library Papers (merges live search results + newly saved papers matching query)
   const filteredLibraryPapers = useMemo(() => {
-    if (liveResults) return liveResults.library;
+    if (liveResults) {
+      const liveIds = new Set(liveResults.library.map((p) => p.id));
+      const overlaid = liveResults.library.map((p) => paperById.get(p.id) || p);
+      // Include newly saved papers from store that match current query
+      const extraSaved = papers.filter((p) => {
+        if (!p.isSaved || liveIds.has(p.id)) return false;
+        return !query ||
+          p.title.toLowerCase().includes(query.toLowerCase()) ||
+          p.keywords.some((k) => k.toLowerCase().includes(query.toLowerCase()));
+      });
+      return [...extraSaved, ...overlaid];
+    }
     return papers.filter((p) => {
       const isLibraryItem = p.isSaved || p.source === 'University Repository';
       if (!isLibraryItem) return false;
@@ -197,29 +207,33 @@ export const UnifiedSearchPage: React.FC = () => {
 
       return matchesQuery;
     });
-  }, [liveResults, papers, query]);
+  }, [liveResults, paperById, papers, query]);
 
   // Filtered Researchers
   const filteredResearchers = useMemo(() => {
-    if (liveResults) return liveResults.researchers;
+    if (liveResults) {
+      return liveResults.researchers.map((m) => memberById.get(m.id) || m);
+    }
     return members.filter((m) => {
       return !query || 
         m.name.toLowerCase().includes(query.toLowerCase()) ||
         m.department.toLowerCase().includes(query.toLowerCase()) ||
         m.researchInterests.some(i => i.toLowerCase().includes(query.toLowerCase()));
     });
-  }, [liveResults, members, query]);
+  }, [liveResults, memberById, members, query]);
 
   // Filtered Discussions
   const filteredDiscussions = useMemo(() => {
-    if (liveResults) return liveResults.discussions;
+    if (liveResults) {
+      return liveResults.discussions.map((d) => postById.get(d.id) || d);
+    }
     return posts.filter((post) => {
       return !query ||
         post.title.toLowerCase().includes(query.toLowerCase()) ||
         post.content.toLowerCase().includes(query.toLowerCase()) ||
         post.tags.some(t => t.toLowerCase().includes(query.toLowerCase()));
     });
-  }, [liveResults, posts, query]);
+  }, [liveResults, postById, posts, query]);
 
   const handleResetFilters = () => {
     setSchoolFilter('All');
