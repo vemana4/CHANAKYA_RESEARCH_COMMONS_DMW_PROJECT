@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../stores/useAppStore';
 import { RoleBadge } from '../../components/common/RoleBadge';
 import { api } from '../../services/api';
@@ -21,10 +21,31 @@ import {
   Building2
 } from 'lucide-react';
 
-export const MemberDirectoryPage: React.FC = () => {
-  const { members, toggleFollowMember } = useAppStore();
+interface MemberDirectoryPageProps {
+  defaultTab?: 'registered' | 'faculty';
+}
 
-  const [activeTab, setActiveTab] = useState<'registered' | 'faculty'>('registered');
+export const MemberDirectoryPage: React.FC<MemberDirectoryPageProps> = ({ defaultTab }) => {
+  const { members, toggleFollowMember } = useAppStore();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const resolvedTab: 'registered' | 'faculty' =
+    defaultTab ?? (location.pathname.includes('/members/faculty') ? 'faculty' : 'registered');
+  const [activeTab, setActiveTab] = useState<'registered' | 'faculty'>(resolvedTab);
+
+  useEffect(() => {
+    setActiveTab(resolvedTab);
+  }, [resolvedTab]);
+
+  const handleTabChange = (tab: 'registered' | 'faculty') => {
+    setActiveTab(tab);
+    if (tab === 'faculty' && location.pathname !== '/members/faculty') {
+      navigate('/members/faculty');
+    } else if (tab === 'registered' && location.pathname !== '/members/directory') {
+      navigate('/members/directory');
+    }
+  };
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [schoolFilter, setSchoolFilter] = useState<string>('all');
@@ -115,7 +136,7 @@ export const MemberDirectoryPage: React.FC = () => {
       {/* Directory Tab Selector */}
       <div className="flex flex-wrap items-center gap-3 border-b border-chanakya-border dark:border-slate-800 pb-2">
         <button
-          onClick={() => setActiveTab('registered')}
+          onClick={() => handleTabChange('registered')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
             activeTab === 'registered'
               ? 'bg-chanakya-navy text-white shadow-xs'
@@ -127,7 +148,7 @@ export const MemberDirectoryPage: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('faculty')}
+          onClick={() => handleTabChange('faculty')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
             activeTab === 'faculty'
               ? 'bg-chanakya-gold text-chanakya-navy shadow-xs'
@@ -156,20 +177,22 @@ export const MemberDirectoryPage: React.FC = () => {
           </div>
 
           {/* Role Filter */}
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-chanakya-navy dark:text-white">Role:</span>
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg bg-chanakya-soft-grey dark:bg-slate-800 border border-chanakya-border dark:border-slate-700 text-chanakya-text dark:text-white focus:outline-none"
-            >
-              <option value="all">All Roles</option>
-              <option value="student">Students</option>
-              <option value="faculty">Faculty & Guides</option>
-              <option value="researcher">Research Fellows</option>
-              <option value="admin">Administrators</option>
-            </select>
-          </div>
+          {activeTab === 'registered' && (
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-chanakya-navy dark:text-white">Role:</span>
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg bg-chanakya-soft-grey dark:bg-slate-800 border border-chanakya-border dark:border-slate-700 text-chanakya-text dark:text-white focus:outline-none"
+              >
+                <option value="all">All Roles</option>
+                <option value="student">Students</option>
+                <option value="faculty">Faculty & Guides</option>
+                <option value="researcher">Research Fellows</option>
+                <option value="admin">Administrators</option>
+              </select>
+            </div>
+          )}
 
           {/* School Filter */}
           <div className="flex items-center gap-2">
@@ -245,10 +268,24 @@ export const MemberDirectoryPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-chanakya-border/60 dark:border-slate-800 flex items-center justify-between text-xs">
-                <span className="text-[10px] text-chanakya-slate font-mono">
-                  Official Public Record
-                </span>
+              <div className="pt-3 border-t border-chanakya-border/60 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                {(() => {
+                  const matchedMember = members.find(
+                    (m) => m.id === f.id || m.name.toLowerCase() === f.fullName.toLowerCase()
+                  );
+                  return matchedMember ? (
+                    <Link
+                      to={`/members/${matchedMember.id}`}
+                      className="text-[11px] font-semibold text-chanakya-blue hover:underline dark:text-chanakya-gold"
+                    >
+                      Commons Profile →
+                    </Link>
+                  ) : (
+                    <span className="text-[10px] text-chanakya-slate font-mono">
+                      Official Public Record
+                    </span>
+                  );
+                })()}
 
                 <a
                   href={f.profileUrl}

@@ -165,6 +165,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/community/saved" element={<CommunityPage />} />
 
         <Route path="/members/directory" element={<MemberDirectoryPage />} />
+        <Route path="/members/faculty" element={<MemberDirectoryPage defaultTab="faculty" />} />
         <Route path="/members/:id" element={<MemberProfilePage />} />
         <Route path="/members/:id/followers" element={<MemberProfilePage />} />
         <Route path="/members/:id/following" element={<MemberProfilePage />} />

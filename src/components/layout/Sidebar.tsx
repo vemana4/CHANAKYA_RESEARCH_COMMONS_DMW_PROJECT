@@ -19,7 +19,8 @@ import {
   ExternalLink,
   LogOut,
   ShieldCheck,
-  Newspaper
+  Newspaper,
+  Building2
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -50,6 +51,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     { label: 'Research Library', path: '/library', icon: BookMarked, badge: 'F3' },
     { label: 'Community Feed', path: '/community', icon: MessagesSquare, badge: 'F2' },
     { label: 'Member Directory', path: '/members/directory', icon: Users, badge: 'F1' },
+    { label: 'Faculty List', path: '/members/faculty', icon: Building2, badge: 'F1' },
     { label: 'Recommendations', path: '/recommendations', icon: Sparkles, badge: 'F6' },
     { label: 'Trends & Monitoring', path: '/trends', icon: TrendingUp, badge: 'F7' },
     { label: 'AI Research Assistant', path: '/assistant', icon: Bot, badge: 'F8' },
@@ -63,6 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     { label: 'University News & Happenings', path: '/admin/news', icon: Newspaper, badge: 'Main Page' },
     { label: 'Institutional Analytics', path: '/admin/analytics', icon: BarChart3, badge: 'F9' },
     { label: 'Member Directory & Roles', path: '/admin/members', icon: Users, badge: 'F1' },
+    { label: 'Faculty List', path: '/members/faculty', icon: Building2, badge: 'F1' },
     { label: 'Content Monitoring', path: '/admin/content', icon: ShieldAlert, badge: 'F7' },
     { label: 'Research Trends', path: '/admin/trends', icon: TrendingUp },
     { label: 'Spam & Anomaly Detection', path: '/admin/spam', icon: ShieldCheck },
