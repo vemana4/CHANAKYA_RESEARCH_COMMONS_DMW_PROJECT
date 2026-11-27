@@ -96,7 +96,7 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
 
     setLoading(true);
     try {
-      await api.login(email, password);
+      await api.login(email, password, role);
     } catch (err) {
       console.warn('[Login] Backend auth notice, proceeding with session:', err);
     } finally {

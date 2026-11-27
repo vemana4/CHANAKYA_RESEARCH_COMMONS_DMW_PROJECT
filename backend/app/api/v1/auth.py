@@ -9,7 +9,8 @@ from app.core.exceptions import AuthenticationError
 router = APIRouter(prefix="/auth", tags=["Identity & Access"])
 
 class LoginRequest(BaseModel):
-    email: str
+    email: Optional[str] = None
+    username: Optional[str] = None
     password: str
     role: Optional[str] = "student"
 
@@ -27,10 +28,14 @@ class RefreshRequest(BaseModel):
 
 @router.post("/login")
 def login(req: LoginRequest):
+    login_email = (req.email or req.username or "").strip()
+    if not login_email:
+        raise HTTPException(status_code=422, detail="Email is required")
+
     # Lookup by email
     user = None
     for u in db.users.values():
-        if u["email"].lower() == req.email.lower():
+        if u["email"].lower() == login_email.lower():
             user = u
             break
 
@@ -42,20 +47,20 @@ def login(req: LoginRequest):
         
         # If user not found, create on-the-fly demo user
         if not user:
-            uid = f"usr-{req.role}-{req.email.split('@')[0]}"
+            uid = f"usr-{req.role}-{login_email.split('@')[0]}"
             user = {
                 "id": uid,
-                "email": req.email,
+                "email": login_email,
                 "password_hash": get_password_hash(req.password),
                 "role": req.role or "student",
                 "created_at": "2026-06-01T00:00:00Z"
             }
             db.users[uid] = user
             db.profiles[uid] = {
-                "name": req.email.split("@")[0].replace(".", " ").title(),
+                "name": login_email.split("@")[0].replace(".", " ").title(),
                 "role": req.role or "student",
                 "department": "Computer Science & Engineering",
-                "designation": f"{req.role.title()} Scholar",
+                "designation": f"{(req.role or 'student').title()} Scholar",
                 "research_interests": ["Machine Learning", "Data Mining"]
             }
             db.save()

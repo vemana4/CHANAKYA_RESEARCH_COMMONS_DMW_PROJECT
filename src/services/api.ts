@@ -96,10 +96,10 @@ class ApiService {
   }
 
   // --- F1 Authentication ---
-  async login(username: string, password: string) {
+  async login(email: string, password: string, role: string = 'student') {
     const data = await this.request<{ access_token: string; user: any }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ email, password, role }),
     });
     this.setToken(data.access_token);
     return data;
