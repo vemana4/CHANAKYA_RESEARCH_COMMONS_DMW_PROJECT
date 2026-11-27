@@ -120,7 +120,7 @@ export const AdminDashboard: React.FC = () => {
     try {
       const res = await api.ingestBatchPapers('graph neural networks', 3);
       setR2SyncFeedback(
-        `Bronze -> Silver -> Gold complete: +${res.newly_ingested} new papers · Silver=${res.silver_count} · Merged Duplicates=${res.merged_duplicates} · Completeness=${res.quality_score}%`
+        `Bronze -> Silver -> Gold complete: +${res.newly_ingested} new papers · Silver=${res.silver_count} · Merged Duplicates=${res.merged_duplicates} · Completeness=${Math.round(Number(res.quality_score || 0) * 100)}%`
       );
       api.getAdminAnalytics().then((d) => setLiveOverview(d)).catch(() => {});
     } catch (err: any) {
