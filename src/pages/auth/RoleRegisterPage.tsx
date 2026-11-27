@@ -5,6 +5,7 @@ import { api } from '../../services/api';
 import { UserRole } from '../../types';
 import { UNIVERSITY_SCHOOLS } from '../../mock-data';
 import { RoleBadge } from '../../components/common/RoleBadge';
+import { parseSupabaseRedirectOrToken } from '../../utils/supabaseLinkParser';
 import { ArrowLeft, CheckCircle2, AlertCircle, KeyRound, Mail } from 'lucide-react';
 
 interface RoleRegisterPageProps {
@@ -15,13 +16,16 @@ export const RoleRegisterPage: React.FC<RoleRegisterPageProps> = ({ forcedRole }
   const params = useParams<{ role?: string }>();
   const role = (forcedRole || params.role || 'student') as UserRole;
   const location = useLocation();
-  const locationState = (location.state as { verifiedEmail?: string; verificationToken?: string } | null) || null;
+  const locationState =
+    (location.state as { verifiedEmail?: string; verificationToken?: string; prefillEmail?: string } | null) || null;
   const navigate = useNavigate();
   const { setAuthSession } = useAppStore();
 
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState(locationState?.verifiedEmail || '');
+  const [email, setEmail] = useState(locationState?.verifiedEmail || locationState?.prefillEmail || '');
   const [preVerifiedToken] = useState<string | null>(locationState?.verificationToken || null);
+  const [pastedLink, setPastedLink] = useState('');
+  const [showLinkRecovery, setShowLinkRecovery] = useState(false);
   const [identifier, setIdentifier] = useState('');
   const [school, setSchool] = useState(UNIVERSITY_SCHOOLS[0]);
   const [department, setDepartment] = useState('Computer Science & Engineering');
@@ -147,6 +151,66 @@ export const RoleRegisterPage: React.FC<RoleRegisterPageProps> = ({ forcedRole }
     }
   };
 
+  const handleRegisterWithPastedLink = async () => {
+    setError(null);
+    const parsed = parseSupabaseRedirectOrToken(pastedLink);
+    if (parsed.errorDescription) {
+      setError(parsed.errorDescription);
+      return;
+    }
+    if (!parsed.accessToken && !parsed.tokenHash) {
+      setError('Paste the Supabase email verification URL or redirected localhost URL containing #access_token=.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const ex = await api.exchangeSupabaseCallback({
+        access_token: parsed.accessToken,
+        token_hash: parsed.tokenHash,
+        token_type: parsed.tokenType,
+        purpose: 'register',
+        role,
+      });
+
+      if (ex.access_token && ex.user) {
+        setAuthSession(ex.user, ex.access_token);
+        setSuccess(true);
+        setTimeout(() => navigate(dashboardPath), 600);
+        return;
+      }
+
+      const token = ex.verification_token;
+      if (!token) {
+        setError('Unable to obtain verification token from Supabase link.');
+        return;
+      }
+
+      const regRes = await api.register({
+        name: fullName.trim(),
+        email: (ex.email || email).trim(),
+        password,
+        role,
+        department: department.trim(),
+        school: String(school),
+        identifier: identifier.trim(),
+        designation: programOrDesignation.trim() || (role === 'student' ? semester : `${role} Scholar`),
+        research_interests: interests
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+        verification_token: token,
+      });
+      setAuthSession(regRes.user, regRes.access_token);
+      setSuccess(true);
+      setTimeout(() => navigate(dashboardPath), 600);
+    } catch (err: any) {
+      setError(err?.message || 'Supabase link verification or registration failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-fade-in max-w-lg mx-auto">
       <div>
@@ -231,9 +295,48 @@ export const RoleRegisterPage: React.FC<RoleRegisterPageProps> = ({ forcedRole }
               {loading ? 'Verifying OTP & Creating Account...' : 'Verify OTP & Complete Registration'}
             </button>
           </div>
+
+          <div className="pt-2 border-t border-chanakya-border/60 dark:border-slate-700 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setShowLinkRecovery((v) => !v)}
+              className="text-chanakya-blue dark:text-chanakya-gold font-semibold hover:underline"
+            >
+              {showLinkRecovery
+                ? 'Hide Supabase link recovery'
+                : 'Got a Supabase verification link instead of a code (or localhost:3000 error)?'}
+            </button>
+            {showLinkRecovery && (
+              <div className="mt-2 space-y-2 p-2.5 rounded-xl bg-chanakya-soft-grey/60 dark:bg-slate-800/60">
+                <p className="text-[11px] text-chanakya-slate">
+                  If clicking the link opened <code>localhost:3000/#access_token=...</code>, copy the full URL from your browser address bar and paste it here:
+                </p>
+                <input
+                  type="text"
+                  value={pastedLink}
+                  onChange={(e) => setPastedLink(e.target.value)}
+                  placeholder="http://localhost:3000/#access_token=..."
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-slate-700 text-chanakya-text dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleRegisterWithPastedLink}
+                  disabled={loading || !pastedLink.trim()}
+                  className="w-full py-2 rounded-lg text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light disabled:opacity-60"
+                >
+                  Verify Link & Complete Registration
+                </button>
+              </div>
+            )}
+          </div>
         </form>
       ) : (
         <form onSubmit={handleRequestRegistrationOtp} className="space-y-3.5 text-xs">
+          {preVerifiedToken && deliveryMessage && (
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200">
+              {deliveryMessage}
+            </div>
+          )}
           <div>
             <label className="block font-semibold mb-1 text-chanakya-text dark:text-slate-200">
               Full Name *

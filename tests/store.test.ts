@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useAppStore } from '../src/stores/useAppStore';
+import { parseSupabaseRedirectOrToken } from '../src/utils/supabaseLinkParser';
 
 describe('Chanakya Research Commons State Store', () => {
   beforeEach(() => {
@@ -136,5 +137,24 @@ describe('Chanakya Research Commons State Store', () => {
     const lastMsg = updatedConv?.messages[updatedConv.messages.length - 1];
     expect(lastMsg?.sender).toBe('assistant');
     expect(lastMsg?.citations?.length).toBeGreaterThan(0);
+  });
+
+  it('parses failed localhost Supabase redirects and verify links for recovery', () => {
+    const failedLocal = parseSupabaseRedirectOrToken(
+      'http://localhost:3000/#access_token=eyJhbGciOiJIUzI1NiJ9.abc.def&expires_in=3600&type=magiclink'
+    );
+    expect(failedLocal.accessToken).toBe('eyJhbGciOiJIUzI1NiJ9.abc.def');
+    expect(failedLocal.tokenType).toBe('magiclink');
+
+    const verifyLink = parseSupabaseRedirectOrToken(
+      'https://ztiuyqbubyppucavbsba.supabase.co/auth/v1/verify?token=pkce_hash_987&type=signup'
+    );
+    expect(verifyLink.tokenHash).toBe('pkce_hash_987');
+    expect(verifyLink.tokenType).toBe('signup');
+
+    const errorRedirect = parseSupabaseRedirectOrToken(
+      'https://chanakya.vercel.app/auth/callback#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'
+    );
+    expect(errorRedirect.errorDescription).toBe('Email link is invalid or has expired');
   });
 });

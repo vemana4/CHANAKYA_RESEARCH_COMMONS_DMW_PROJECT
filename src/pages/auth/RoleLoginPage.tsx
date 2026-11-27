@@ -4,6 +4,7 @@ import { useAppStore } from '../../stores/useAppStore';
 import { api } from '../../services/api';
 import { UserRole } from '../../types';
 import { RoleBadge } from '../../components/common/RoleBadge';
+import { parseSupabaseRedirectOrToken } from '../../utils/supabaseLinkParser';
 import {
   Eye,
   EyeOff,
@@ -74,6 +75,9 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpDeliveryInfo, setOtpDeliveryInfo] = useState<string | null>(null);
+  const [pastedLink, setPastedLink] = useState('');
+  const [showLinkRecovery, setShowLinkRecovery] = useState(false);
+  const [notRegisteredHint, setNotRegisteredHint] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +113,7 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
 
   const handleRequestOtp = async () => {
     setError(null);
+    setNotRegisteredHint(false);
     const cleanEmail = email.trim();
     if (!cleanEmail || !cleanEmail.includes('@')) {
       setError('Enter a valid registered email address first.');
@@ -128,7 +133,51 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
         `${res.message}${res.delivery_note ? ` ${res.delivery_note}` : ''}`
       );
     } catch (err: any) {
-      setError(err?.message || 'Failed to send verification OTP email.');
+      const msg = err?.message || 'Failed to send verification OTP email.';
+      setError(msg);
+      if (msg.toLowerCase().includes('no registered account') && roleMeta.registerLink) {
+        setNotRegisteredHint(true);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyPastedLink = async () => {
+    setError(null);
+    const parsed = parseSupabaseRedirectOrToken(pastedLink);
+    if (parsed.errorDescription) {
+      setError(parsed.errorDescription);
+      return;
+    }
+    if (!parsed.accessToken && !parsed.tokenHash) {
+      setError('Paste the Supabase email verification link or redirected URL containing #access_token= or token=.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await api.exchangeSupabaseCallback({
+        access_token: parsed.accessToken,
+        token_hash: parsed.tokenHash,
+        token_type: parsed.tokenType,
+        purpose: 'login',
+        role,
+      });
+      if (res.access_token && res.user) {
+        setAuthSession(res.user, res.access_token);
+        navigate(roleMeta.dashboard);
+        return;
+      }
+      if (res.status === 'needs_registration' && res.verification_token && roleMeta.registerLink) {
+        navigate(roleMeta.registerLink, {
+          state: { verifiedEmail: res.email, verificationToken: res.verification_token },
+        });
+        return;
+      }
+      setError('Unable to complete Supabase link sign-in.');
+    } catch (err: any) {
+      setError(err?.message || 'Supabase link verification failed.');
     } finally {
       setLoading(false);
     }
@@ -223,9 +272,20 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2 animate-fade-in">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 space-y-1.5 animate-fade-in">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          {notRegisteredHint && roleMeta.registerLink && (
+            <Link
+              to={roleMeta.registerLink}
+              state={{ prefillEmail: email.trim() }}
+              className="inline-block font-semibold underline text-chanakya-navy dark:text-chanakya-gold"
+            >
+              Complete {role} registration with Supabase OTP -&gt;
+            </Link>
+          )}
         </div>
       )}
 
@@ -378,6 +438,40 @@ export const RoleLoginPage: React.FC<RoleLoginPageProps> = ({ forcedRole }) => {
                   <span>Verify Supabase OTP & Sign In</span>
                 )}
               </button>
+
+              <div className="pt-1 border-t border-chanakya-border/60 dark:border-slate-700 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setShowLinkRecovery((v) => !v)}
+                  className="text-chanakya-blue dark:text-chanakya-gold font-semibold hover:underline"
+                >
+                  {showLinkRecovery
+                    ? 'Hide Supabase link recovery'
+                    : 'Got a Supabase link instead of a code (or localhost:3000 error)?'}
+                </button>
+                {showLinkRecovery && (
+                  <div className="mt-2 space-y-2 p-2.5 rounded-xl bg-chanakya-soft-grey/60 dark:bg-slate-800/60">
+                    <p className="text-[11px] text-chanakya-slate leading-relaxed">
+                      If the email link opened <code>localhost:3000/#access_token=...</code>, copy the full URL from your browser bar and paste it below:
+                    </p>
+                    <input
+                      type="text"
+                      value={pastedLink}
+                      onChange={(e) => setPastedLink(e.target.value)}
+                      placeholder="http://localhost:3000/#access_token=... or token_hash"
+                      className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-slate-700 text-chanakya-text dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleVerifyPastedLink}
+                      disabled={loading || !pastedLink.trim()}
+                      className="w-full py-2 rounded-lg text-xs font-semibold bg-chanakya-navy text-white hover:bg-chanakya-navy-light disabled:opacity-60"
+                    >
+                      Verify via Pasted Supabase Link
+                    </button>
+                  </div>
+                )}
+              </div>
             </>
           )}
         </form>
