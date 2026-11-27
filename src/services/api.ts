@@ -331,6 +331,18 @@ class ApiService {
     });
   }
 
+  async deletePostComment(postId: string, commentId: string) {
+    return this.request<any>(`/posts/${postId}/comments/${commentId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async sharePost(postId: string) {
+    return this.request<{ post_id: string; shares: number }>(`/posts/${postId}/share`, {
+      method: 'POST',
+    });
+  }
+
   async deletePost(postId: string) {
     return this.request<any>(`/posts/${postId}`, {
       method: 'DELETE',

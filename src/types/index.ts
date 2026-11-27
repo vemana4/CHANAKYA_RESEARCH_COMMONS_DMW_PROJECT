@@ -140,6 +140,7 @@ export interface CommunityPost {
   externalLink?: string;
   upvotes: number;
   hasUpvoted?: boolean;
+  shares?: number;
   isSaved?: boolean;
   isReported?: boolean;
   viewsCount?: number;

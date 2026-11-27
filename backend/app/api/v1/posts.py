@@ -159,6 +159,7 @@ def list_posts(
         p_copy["comments"] = comms
         p_copy["comments_count"] = len(comms)
         p_copy["upvotes"] = int(p_copy.get("upvotes", 0) or 0)
+        p_copy["shares"] = int(p_copy.get("shares", 0) or 0)
         p_copy["hasUpvoted"] = bool(viewer_id and viewer_id in p_copy.get("upvoted_by", []))
         results.append(p_copy)
     return results
@@ -184,6 +185,7 @@ def create_post(req: CreatePostRequest, user: CurrentUser = Depends(get_current_
         "external_link": req.external_link,
         "upvotes": 1,
         "upvoted_by": [user.id],
+        "shares": 0,
         "comments_count": 0,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
@@ -224,6 +226,7 @@ def get_post(post_id: str, request: Request):
     p_copy["comments"] = comms
     p_copy["comments_count"] = len(comms)
     p_copy["upvotes"] = int(p_copy.get("upvotes", 0) or 0)
+    p_copy["shares"] = int(p_copy.get("shares", 0) or 0)
     p_copy["hasUpvoted"] = bool(viewer_id and viewer_id in p_copy.get("upvoted_by", []))
     return p_copy
 
@@ -306,6 +309,67 @@ def add_comment(post_id: str, req: CreateCommentRequest, user: CurrentUser = Dep
         "replies": [],
         "comments": formatted_comms,
         "comments_count": len(formatted_comms)
+    }
+
+@router.delete("/{post_id}/comments/{comment_id}")
+def delete_comment(post_id: str, comment_id: str, user: CurrentUser = Depends(get_current_user)):
+    """Delete a comment or nested reply (author, post author, or admin)."""
+    post = db.posts.get(post_id)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    comment = db.comments.get(comment_id)
+    if not comment or comment.get("post_id") != post_id:
+        raise HTTPException(status_code=404, detail="Comment not found")
+
+    comment_author_id = (comment.get("author") or {}).get("id") or comment.get("author_id")
+    post_author_id = (post.get("author") or {}).get("id") or post.get("author_id")
+
+    if user.role != "admin" and comment_author_id != user.id and post_author_id != user.id:
+        raise HTTPException(status_code=403, detail="Unauthorized: Only the comment author, post author, or admin can delete this comment.")
+
+    # Delete target comment and any child replies
+    child_ids = [
+        cid for cid, c in db.comments.items()
+        if c.get("post_id") == post_id and c.get("parent_comment_id") == comment_id
+    ]
+    for cid in child_ids:
+        del db.comments[cid]
+    del db.comments[comment_id]
+
+    formatted_comms = format_post_comments(post_id)
+    post["comments_count"] = len(formatted_comms)
+    db.save()
+
+    db.publish_outbox("comment.deleted", user.id, {"post_id": post_id, "comment_id": comment_id})
+    return {
+        "status": "success",
+        "deleted_comment_id": comment_id,
+        "comments": formatted_comms,
+        "comments_count": len(formatted_comms),
+    }
+
+@router.post("/{post_id}/share")
+def share_post(post_id: str, request: Request):
+    """Increment post share counter when shared or link-copied."""
+    post = db.posts.get(post_id)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    actor_id = "guest"
+    auth_hdr = request.headers.get("authorization", "")
+    if auth_hdr.startswith("Bearer "):
+        try:
+            actor_id = decode_token(auth_hdr.split(" ", 1)[1]).get("sub") or "guest"
+        except Exception:
+            actor_id = "guest"
+
+    post["shares"] = int(post.get("shares", 0) or 0) + 1
+    db.save()
+    db.publish_outbox("post.shared", actor_id, {"post_id": post_id, "shares": post["shares"]})
+    return {
+        "post_id": post_id,
+        "shares": post["shares"],
     }
 
 @router.post("/{post_id}/upvote")

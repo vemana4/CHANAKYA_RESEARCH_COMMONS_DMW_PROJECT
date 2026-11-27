@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useAppStore } from '../../stores/useAppStore';
+import { useAppStore, mapBackendPost } from '../../stores/useAppStore';
 import { PostCard } from '../../components/posts/PostCard';
 import { api } from '../../services/api';
 import { CommunityPost } from '../../types';
@@ -38,28 +38,7 @@ export const CommunityPage: React.FC = () => {
       .getPosts(feedMode)
       .then((rows) => {
         if (!active || !Array.isArray(rows) || rows.length === 0) return;
-        const mapped: CommunityPost[] = rows.map((r: any) => ({
-          id: r.id,
-          authorId: r.author_id || r.author?.id || 'usr-faculty-001',
-          authorName: r.authorName || r.author?.name || 'Chanakya Scholar',
-          authorRole: r.authorRole || r.author?.role || 'researcher',
-          authorDept: r.authorDept || r.author?.department || 'Computer Science & Engineering',
-          authorAvatar: r.authorAvatar || r.author?.avatar || '',
-          school: r.school || 'School of Engineering',
-          createdAt: r.createdAt || r.created_at || 'Recent',
-          title: r.title || '',
-          content: r.content || '',
-          contentType: r.contentType || 'discussion',
-          tags: Array.isArray(r.tags) ? r.tags : [],
-          images: r.images || [],
-          attachedPaperId: r.attached_paper_id || r.attachedPaperId,
-          externalLink: r.external_link || r.externalLink,
-          upvotes: Number(r.upvotes || 0),
-          hasUpvoted: typeof r.hasUpvoted === 'boolean'
-            ? r.hasUpvoted
-            : (Array.isArray(r.upvoted_by) && currentUser ? r.upvoted_by.includes(currentUser.id) : false),
-          comments: Array.isArray(r.comments) ? r.comments : [],
-        }));
+        const mapped: CommunityPost[] = rows.map((r: any) => mapBackendPost(r, currentUser?.id));
         syncPosts(mapped);
       })
       .catch((err) => {

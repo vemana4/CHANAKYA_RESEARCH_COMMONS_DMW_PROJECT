@@ -157,4 +157,29 @@ describe('Chanakya Research Commons State Store', () => {
     );
     expect(errorRedirect.errorDescription).toBe('Email link is invalid or has expired');
   });
+
+  it('tracks post shares and deletes comments and replies cleanly', () => {
+    const { result } = renderHook(() => useAppStore());
+    const targetPost = result.current.posts[0];
+    const postId = targetPost.id;
+    const initialShares = targetPost.shares || 0;
+
+    act(() => {
+      result.current.sharePost(postId);
+    });
+    expect(result.current.posts.find(p => p.id === postId)?.shares).toBe(initialShares + 1);
+
+    act(() => {
+      result.current.addComment(postId, 'Temporary peer review note');
+    });
+    const afterAdd = result.current.posts.find(p => p.id === postId);
+    const addedComm = afterAdd?.comments.find(c => c.content === 'Temporary peer review note');
+    expect(addedComm).toBeDefined();
+
+    act(() => {
+      result.current.deleteComment(postId, addedComm!.id);
+    });
+    const afterDelete = result.current.posts.find(p => p.id === postId);
+    expect(afterDelete?.comments.find(c => c.id === addedComm!.id)).toBeUndefined();
+  });
 });

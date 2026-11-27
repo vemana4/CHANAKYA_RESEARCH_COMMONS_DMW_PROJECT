@@ -71,8 +71,9 @@ describe('Chanakya UI Components', () => {
       expect(screen.getByText(/Attached Scholarly Paper/i)).toBeInTheDocument();
     }
 
-    // Upvote count button exists
-    expect(screen.getByText(samplePost.upvotes.toString())).toBeInTheDocument();
+    // Upvote & Share count buttons exist
+    expect(screen.getByRole('button', { name: /Upvote post|Remove upvote/i })).toHaveTextContent(samplePost.upvotes.toString());
+    expect(screen.getByRole('button', { name: /Share post/i })).toHaveTextContent((samplePost.shares || 0).toString());
 
     // Comments toggle exists
     expect(screen.getByText(/comment/i)).toBeInTheDocument();

@@ -72,6 +72,27 @@ def get_user_profile(user_id: str):
         raise HTTPException(status_code=404, detail="Member profile not found")
     
     followers = len(db.follows.get(user_id, set()))
+    user_posts = [
+        p for p in db.posts.values()
+        if (p.get("author") or {}).get("id") == user_id or p.get("author_id") == user_id
+    ]
+    user_post_ids = {p.get("id") for p in user_posts}
+    likes_received = sum(int(p.get("upvotes", 0) or 0) for p in user_posts)
+    shares_received = sum(int(p.get("shares", 0) or 0) for p in user_posts)
+    comments_received = sum(
+        1 for c in db.comments.values() if c.get("post_id") in user_post_ids
+    )
+    comments_authored = sum(
+        1 for c in db.comments.values()
+        if ((c.get("author") or {}).get("id") or c.get("author_id")) == user_id
+    )
+    estimated_views = sum(
+        int(p.get("upvotes", 0) or 0) * 7
+        + int(p.get("shares", 0) or 0) * 5
+        + 48
+        for p in user_posts
+    ) + comments_received * 12
+
     return {
         "id": user_id,
         "name": prof.get("name"),
@@ -82,7 +103,15 @@ def get_user_profile(user_id: str):
         "research_interests": prof.get("research_interests", []),
         "bio": prof.get("bio", ""),
         "followers_count": followers,
-        "publications_count": prof.get("publications_count", 0)
+        "publications_count": prof.get("publications_count", 0),
+        "performance": {
+            "posts_count": len(user_posts),
+            "likes_received": likes_received,
+            "comments_received": comments_received,
+            "shares_received": shares_received,
+            "comments_authored": comments_authored,
+            "estimated_views": estimated_views,
+        },
     }
 
 @router.patch("/me")

@@ -176,10 +176,12 @@ export const PostCard: React.FC<PostCardProps> = ({ post, compact = false }) => 
     currentUser, 
     toggleUpvotePost, 
     toggleSavePost, 
+    sharePost,
     deletePost, 
     reportPost, 
     addComment, 
-    addReply 
+    addReply,
+    deleteComment
   } = useAppStore();
 
   const [showComments, setShowComments] = useState(false);
@@ -197,9 +199,11 @@ export const PostCard: React.FC<PostCardProps> = ({ post, compact = false }) => 
   const isAuthor = currentUser?.id === post.authorId;
   const isAdmin = currentUser?.role === 'admin';
   const canDelete = isAuthor || isAdmin;
+  const canDeleteComment = (authorId: string) =>
+    Boolean((currentUser && (currentUser.id === authorId || isAuthor || isAdmin)) || (!currentUser && authorId === 'guest-scholar'));
 
   // Auto-calculated or provided views
-  const estimatedViews = post.viewsCount || (post.upvotes * 7 + (post.comments?.length || 0) * 12 + 48);
+  const estimatedViews = post.viewsCount || (post.upvotes * 7 + (post.comments?.length || 0) * 12 + (post.shares || 0) * 5 + 48);
 
   // Character limit for collapsible content
   const CONTENT_CHAR_LIMIT = compact ? 160 : 260;
@@ -243,7 +247,10 @@ export const PostCard: React.FC<PostCardProps> = ({ post, compact = false }) => 
 
   const handleCopyLink = () => {
     const url = `${window.location.origin}/community/${post.id}`;
-    navigator.clipboard.writeText(url);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    sharePost(post.id);
     setCopied(true);
     setShowMenu(false);
     setTimeout(() => setCopied(false), 2200);
@@ -567,18 +574,23 @@ export const PostCard: React.FC<PostCardProps> = ({ post, compact = false }) => 
             <Bookmark className={`w-4 h-4 ${post.isSaved ? 'fill-current' : ''}`} />
           </button>
 
-          {/* Share with Toast Feedback */}
+          {/* Share with Count & Toast Feedback */}
           <button
             onClick={handleCopyLink}
-            className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-chanakya-navy dark:hover:text-white transition-all relative"
-            title="Copy post link"
-            aria-label="Share post"
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-all relative font-medium ${
+              copied
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400'
+                : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-chanakya-navy dark:text-slate-400 dark:hover:text-white'
+            }`}
+            title="Share / copy post link"
+            aria-label={`Share post. Current shares: ${post.shares || 0}`}
           >
             {copied ? (
-              <Check className="w-4 h-4 text-emerald-600 animate-scale-up" />
+              <Check className="w-3.5 h-3.5 text-emerald-600 animate-scale-up" />
             ) : (
-              <Share2 className="w-4 h-4" />
+              <Share2 className="w-3.5 h-3.5" />
             )}
+            <span>{post.shares || 0}</span>
           </button>
         </div>
       </div>
@@ -609,7 +621,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, compact = false }) => 
           {!currentUser && (
             <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-1">
               Commenting as <span className="font-semibold text-slate-700 dark:text-slate-200">Visiting Scholar</span> ·{' '}
-              <Link to="/login" className="text-chanakya-blue hover:underline font-medium">
+              <Link to="/auth" className="text-chanakya-blue hover:underline font-medium">
                 Sign in
               </Link>{' '}
               to post with your university profile.
@@ -629,9 +641,22 @@ export const PostCard: React.FC<PostCardProps> = ({ post, compact = false }) => 
                       </span>
                       <RoleBadge role={comm.authorRole} size="sm" showIcon={false} />
                     </div>
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-                      {comm.timestamp}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+                        {comm.timestamp}
+                      </span>
+                      {canDeleteComment(comm.authorId) && (
+                        <button
+                          type="button"
+                          onClick={() => deleteComment(post.id, comm.id)}
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                          title="Delete comment"
+                          aria-label="Delete comment"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <p className="text-xs text-slate-700 dark:text-slate-300 pl-10 leading-relaxed">
@@ -654,14 +679,29 @@ export const PostCard: React.FC<PostCardProps> = ({ post, compact = false }) => 
                     <div className="ml-10 mt-2 space-y-2.5 border-l-2 border-slate-200 dark:border-slate-700 pl-3">
                       {comm.replies.map((reply) => (
                         <div key={reply.id} className="text-xs space-y-1">
-                          <div className="flex items-center gap-2">
-                            <AuthorAvatar src={reply.authorAvatar} name={reply.authorName} size="sm" />
-                            <span className="font-semibold text-chanakya-navy dark:text-white text-[11px]">
-                              {reply.authorName}
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              {reply.timestamp}
-                            </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <AuthorAvatar src={reply.authorAvatar} name={reply.authorName} size="sm" />
+                              <span className="font-semibold text-chanakya-navy dark:text-white text-[11px]">
+                                {reply.authorName}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                {reply.timestamp}
+                              </span>
+                              {canDeleteComment(reply.authorId) && (
+                                <button
+                                  type="button"
+                                  onClick={() => deleteComment(post.id, reply.id)}
+                                  className="p-0.5 rounded text-slate-400 hover:text-rose-600 transition-colors"
+                                  title="Delete reply"
+                                  aria-label="Delete reply"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-300 pl-8 leading-relaxed">
                             {reply.content}

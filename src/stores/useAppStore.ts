@@ -115,6 +115,54 @@ function notifyListeners() {
   listeners.forEach((listener) => listener());
 }
 
+export function mapBackendPost(r: any, viewerId?: string): CommunityPost {
+  return {
+    id: r.id,
+    authorId: r.author_id || r.author?.id || 'usr-faculty-001',
+    authorName: r.authorName || r.author?.name || 'Chanakya Scholar',
+    authorRole: r.authorRole || r.author?.role || 'researcher',
+    authorDept: r.authorDept || r.author?.department || 'Computer Science & Engineering',
+    authorAvatar: r.authorAvatar || r.author?.avatar || '',
+    school: r.school || 'School of Engineering',
+    createdAt: r.createdAt || r.created_at || 'Recent',
+    title: r.title || '',
+    content: r.content || '',
+    contentType: r.contentType || 'discussion',
+    tags: Array.isArray(r.tags) ? r.tags : [],
+    images: r.images || [],
+    attachedPaperId: r.attached_paper_id || r.attachedPaperId,
+    externalLink: r.external_link || r.externalLink,
+    upvotes: Number(r.upvotes || 0),
+    shares: Number(r.shares ?? r.shares_count ?? 0),
+    hasUpvoted: typeof r.hasUpvoted === 'boolean'
+      ? r.hasUpvoted
+      : (Array.isArray(r.upvoted_by) && viewerId ? r.upvoted_by.includes(viewerId) : false),
+    comments: Array.isArray(r.comments) ? r.comments : [],
+  };
+}
+
+function mergePostsIntoStore(incomingPosts: CommunityPost[]) {
+  const existingMap = new Map(globalState.posts.map((p) => [p.id, p]));
+  incomingPosts.forEach((ip) => {
+    const existing = existingMap.get(ip.id);
+    if (existing) {
+      existingMap.set(ip.id, {
+        ...ip,
+        hasUpvoted: typeof existing.hasUpvoted === 'boolean' ? existing.hasUpvoted : ip.hasUpvoted,
+        isSaved: typeof existing.isSaved === 'boolean' ? existing.isSaved : ip.isSaved,
+        shares: Math.max(Number(existing.shares || 0), Number(ip.shares || 0)),
+        upvotes: typeof existing.upvotes === 'number' && existing.hasUpvoted !== ip.hasUpvoted ? existing.upvotes : ip.upvotes,
+        comments: existing.comments && existing.comments.length > (ip.comments?.length || 0) ? existing.comments : (ip.comments || []),
+      });
+    } else {
+      existingMap.set(ip.id, ip);
+    }
+  });
+  globalState.posts = Array.from(existingMap.values());
+  setStorage(STORAGE_KEYS.POSTS, globalState.posts);
+  notifyListeners();
+}
+
 // Hydrate canonical papers and announcements live from backend API
 let hasHydrated = false;
 async function hydrateFromBackend() {
@@ -159,6 +207,16 @@ async function hydrateFromBackend() {
     }
   } catch (e) {
     console.warn('[Hydration] Backend announcements fetch skipped, using cached/mock');
+  }
+
+  try {
+    const livePosts = await api.getPosts('latest');
+    if (Array.isArray(livePosts) && livePosts.length > 0) {
+      const mappedPosts = livePosts.map((r: any) => mapBackendPost(r, globalState.currentUser?.id));
+      mergePostsIntoStore(mappedPosts);
+    }
+  } catch (e) {
+    console.warn('[Hydration] Backend posts fetch skipped, using cached/mock');
   }
 
   if (api.getToken()) {
@@ -423,24 +481,32 @@ export function useAppStore() {
   };
 
   const syncPosts = (incomingPosts: CommunityPost[]) => {
-    const existingMap = new Map(globalState.posts.map((p) => [p.id, p]));
-    incomingPosts.forEach((ip) => {
-      const existing = existingMap.get(ip.id);
-      if (existing) {
-        existingMap.set(ip.id, {
-          ...ip,
-          hasUpvoted: typeof existing.hasUpvoted === 'boolean' ? existing.hasUpvoted : ip.hasUpvoted,
-          isSaved: typeof existing.isSaved === 'boolean' ? existing.isSaved : ip.isSaved,
-          upvotes: typeof existing.upvotes === 'number' && existing.hasUpvoted !== ip.hasUpvoted ? existing.upvotes : ip.upvotes,
-          comments: existing.comments && existing.comments.length > (ip.comments?.length || 0) ? existing.comments : (ip.comments || []),
-        });
-      } else {
-        existingMap.set(ip.id, ip);
+    mergePostsIntoStore(incomingPosts);
+  };
+
+  const sharePost = (postId: string) => {
+    globalState.posts = globalState.posts.map((post) => {
+      if (post.id === postId) {
+        return { ...post, shares: (post.shares || 0) + 1 };
       }
+      return post;
     });
-    globalState.posts = Array.from(existingMap.values());
     setStorage(STORAGE_KEYS.POSTS, globalState.posts);
     notifyListeners();
+
+    api.sharePost(postId)
+      .then((res) => {
+        if (res && typeof res.shares === 'number') {
+          globalState.posts = globalState.posts.map((p) =>
+            p.id === postId ? { ...p, shares: Math.max(p.shares || 0, res.shares) } : p
+          );
+          setStorage(STORAGE_KEYS.POSTS, globalState.posts);
+          notifyListeners();
+        }
+      })
+      .catch((err) => {
+        console.warn('[Community] Share count sync skipped:', err);
+      });
   };
 
   const toggleSavePost = (postId: string) => {
@@ -640,6 +706,42 @@ export function useAppStore() {
         })
         .catch((err) => {
           console.warn('[Community] Add reply sync failed:', err);
+        });
+    }
+  };
+
+  const deleteComment = (postId: string, commentId: string) => {
+    globalState.posts = globalState.posts.map((post) => {
+      if (post.id === postId) {
+        const filteredComments = (post.comments || [])
+          .filter((comm) => comm.id !== commentId)
+          .map((comm) => ({
+            ...comm,
+            replies: (comm.replies || []).filter((rep) => rep.id !== commentId),
+          }));
+        return {
+          ...post,
+          comments: filteredComments,
+        };
+      }
+      return post;
+    });
+    setStorage(STORAGE_KEYS.POSTS, globalState.posts);
+    notifyListeners();
+
+    if (api.getToken()) {
+      api.deletePostComment(postId, commentId)
+        .then((res) => {
+          if (res?.comments && Array.isArray(res.comments)) {
+            globalState.posts = globalState.posts.map((p) =>
+              p.id === postId ? { ...p, comments: res.comments } : p
+            );
+            setStorage(STORAGE_KEYS.POSTS, globalState.posts);
+            notifyListeners();
+          }
+        })
+        .catch((err) => {
+          console.warn('[Community] Delete comment sync failed:', err);
         });
     }
   };
@@ -1020,6 +1122,7 @@ export function useAppStore() {
     toggleFollowMember,
     toggleUpvotePost,
     toggleSavePost,
+    sharePost,
     syncPosts,
     addPost,
     updatePost,
@@ -1027,6 +1130,7 @@ export function useAppStore() {
     reportPost,
     addComment,
     addReply,
+    deleteComment,
     createCollection,
     deleteCollection,
     addPaperToCollection,

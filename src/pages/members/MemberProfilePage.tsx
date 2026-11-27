@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useAppStore } from '../../stores/useAppStore';
+import { useAppStore, mapBackendPost } from '../../stores/useAppStore';
 import { RoleBadge } from '../../components/common/RoleBadge';
 import { PaperCard } from '../../components/papers/PaperCard';
 import { PostCard } from '../../components/posts/PostCard';
@@ -30,7 +30,12 @@ import {
   AlertTriangle,
   CheckCircle2,
   XCircle,
-  Copy
+  Copy,
+  ThumbsUp,
+  MessageSquare,
+  Eye,
+  TrendingUp,
+  FileText
 } from 'lucide-react';
 import { ProfilePhotoEditModal } from '../../components/profile/ProfilePhotoEditModal';
 
@@ -47,12 +52,27 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({ isCurrentP
     toggleFollowMember, 
     papers, 
     posts,
+    syncPosts,
     updateCurrentUserProfile,
     deleteMember,
     updateMemberRole,
     updateMemberStatus,
     updateMemberVerification
   } = useAppStore();
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getPosts('latest')
+      .then((rows) => {
+        if (!active || !Array.isArray(rows) || rows.length === 0) return;
+        syncPosts(rows.map((r: any) => mapBackendPost(r, currentUser?.id)));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id]);
 
   const isSelf = isCurrentProfile || (!id && currentUser) || (id === currentUser?.id);
   const member = isSelf ? currentUser! : (members.find(m => m.id === id) || members[0]);
@@ -157,8 +177,43 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({ isCurrentP
     p.authors.some(a => a.toLowerCase().includes(member.name.toLowerCase().split(' ')[0]))
   );
 
-  // Authored posts
+  // Authored posts & community engagement performance
   const memberPosts = posts.filter(p => p.authorId === member.id || p.authorName === member.name);
+
+  const countPostComments = (p: typeof posts[number]) =>
+    (p.comments || []).reduce((acc, c) => acc + 1 + (c.replies?.length || 0), 0);
+
+  const totalLikesReceived = memberPosts.reduce((sum, p) => sum + Number(p.upvotes || 0), 0);
+  const totalCommentsReceived = memberPosts.reduce((sum, p) => sum + countPostComments(p), 0);
+  const totalSharesReceived = memberPosts.reduce((sum, p) => sum + Number(p.shares || 0), 0);
+  const totalViewsReach = memberPosts.reduce(
+    (sum, p) =>
+      sum +
+      (p.viewsCount ||
+        Number(p.upvotes || 0) * 7 + countPostComments(p) * 12 + Number(p.shares || 0) * 5 + 48),
+    0
+  );
+  const commentsWrittenCount = posts.reduce((sum, p) => {
+    let count = 0;
+    (p.comments || []).forEach((c) => {
+      if (c.authorId === member.id || c.authorName === member.name) count += 1;
+      (c.replies || []).forEach((r) => {
+        if (r.authorId === member.id || r.authorName === member.name) count += 1;
+      });
+    });
+    return sum + count;
+  }, 0);
+  const totalInteractions = totalLikesReceived + totalCommentsReceived + totalSharesReceived;
+  const avgEngagementPerPost =
+    memberPosts.length > 0 ? Math.round((totalInteractions / memberPosts.length) * 10) / 10 : 0;
+  const topPerformingPost =
+    memberPosts.length > 0
+      ? [...memberPosts].sort(
+          (a, b) =>
+            Number(b.upvotes || 0) + countPostComments(b) + Number(b.shares || 0) -
+            (Number(a.upvotes || 0) + countPostComments(a) + Number(a.shares || 0))
+        )[0]
+      : null;
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -345,6 +400,113 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({ isCurrentP
             </span>
           </div>
         </div>
+      </div>
+
+      {/* Scholarly & Community Engagement Performance Card */}
+      <div className="rounded-3xl bg-white dark:bg-chanakya-dark-surface border border-chanakya-border dark:border-chanakya-dark-border p-6 space-y-5 shadow-card">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-chanakya-navy/10 dark:bg-chanakya-gold/15 text-chanakya-navy dark:text-chanakya-gold flex items-center justify-center">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-serif font-bold text-base sm:text-lg text-chanakya-navy dark:text-white">
+                Engagement &amp; Community Performance
+              </h2>
+              <p className="text-xs text-chanakya-slate">
+                Likes, peer comments, shares, and reach across authored research discussions
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold border border-blue-200/70 dark:border-blue-800/60">
+              {avgEngagementPerPost} Avg. Interactions / Post
+            </span>
+            <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
+              {commentsWrittenCount} Comments Written
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 text-center">
+          <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/40 space-y-1">
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+              <ThumbsUp className="w-3.5 h-3.5" />
+              <span>Likes Received</span>
+            </div>
+            <span className="font-serif font-bold text-2xl text-chanakya-navy dark:text-white font-mono block">
+              {totalLikesReceived}
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40 space-y-1">
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Comments Got</span>
+            </div>
+            <span className="font-serif font-bold text-2xl text-chanakya-navy dark:text-white font-mono block">
+              {totalCommentsReceived}
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 space-y-1">
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+              <Share2 className="w-3.5 h-3.5" />
+              <span>Shares Got</span>
+            </div>
+            <span className="font-serif font-bold text-2xl text-chanakya-navy dark:text-white font-mono block">
+              {totalSharesReceived}
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              <FileText className="w-3.5 h-3.5" />
+              <span>Posts Published</span>
+            </div>
+            <span className="font-serif font-bold text-2xl text-chanakya-navy dark:text-white font-mono block">
+              {memberPosts.length}
+            </span>
+          </div>
+
+          <div className="col-span-2 sm:col-span-1 p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/40 space-y-1">
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+              <Eye className="w-3.5 h-3.5" />
+              <span>Est. Post Views</span>
+            </div>
+            <span className="font-serif font-bold text-2xl text-chanakya-navy dark:text-white font-mono block">
+              {totalViewsReach}
+            </span>
+          </div>
+        </div>
+
+        {topPerformingPost && (
+          <div className="p-3.5 rounded-2xl bg-chanakya-soft-grey/50 dark:bg-slate-800/40 border border-chanakya-border/70 dark:border-slate-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="min-w-0">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-chanakya-blue dark:text-chanakya-gold font-bold">
+                Top Performing Discussion
+              </span>
+              <p className="font-semibold text-chanakya-navy dark:text-white truncate">
+                {topPerformingPost.title}
+              </p>
+            </div>
+            <div className="flex items-center gap-3 shrink-0 text-[11px] font-mono text-chanakya-slate">
+              <span>{topPerformingPost.upvotes} likes</span>
+              <span>·</span>
+              <span>{countPostComments(topPerformingPost)} comments</span>
+              <span>·</span>
+              <span>{topPerformingPost.shares || 0} shares</span>
+              <button
+                type="button"
+                onClick={() => setActiveTab('posts')}
+                className="ml-1 text-chanakya-blue dark:text-chanakya-gold font-sans font-semibold hover:underline"
+              >
+                View Posts
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Admin Action Toast Feedback */}

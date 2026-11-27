@@ -128,6 +128,29 @@ def test_community_post_and_upvote():
         "content": "Excellent empirical formulation. We observed similar results."
     }, headers=headers)
     assert comm_res.status_code == 200
+    comm_id = comm_res.json()["id"]
+
+    # Share post
+    share_res = client.post(f"/api/v1/posts/{post_id}/share")
+    assert share_res.status_code == 200
+    assert share_res.json()["shares"] >= 1
+
+    # Check profile performance summary
+    me_res = client.get("/api/v1/auth/me", headers=headers)
+    assert me_res.status_code == 200
+    user_id = me_res.json()["id"]
+    prof_res = client.get(f"/api/v1/users/{user_id}")
+    assert prof_res.status_code == 200
+    perf = prof_res.json()["performance"]
+    assert perf["posts_count"] >= 1
+    assert perf["comments_received"] >= 1
+    assert perf["shares_received"] >= 1
+
+    # Delete comment
+    del_comm_res = client.delete(f"/api/v1/posts/{post_id}/comments/{comm_id}", headers=headers)
+    assert del_comm_res.status_code == 200
+    assert del_comm_res.json()["deleted_comment_id"] == comm_id
+    assert del_comm_res.json()["comments_count"] == 0
 
     # Clean up test post
     del_res = client.delete(f"/api/v1/posts/{post_id}", headers=headers)
