@@ -9,6 +9,7 @@ import { PostImageGallery } from '../src/components/posts/PostImageGallery';
 import { ProfilePhotoEditModal } from '../src/components/profile/ProfilePhotoEditModal';
 import { ProfileInsightsCard } from '../src/components/profile/ProfileInsightsCard';
 import { TrendsPage } from '../src/pages/trends/TrendsPage';
+import { AdminMembersPage, AdminMonitoringPage, AdminReportsPage } from '../src/pages/admin/AdminManagementPages';
 import { UniversityNewsSection } from '../src/components/news/UniversityNewsSection';
 import { ChanakyaSocialFollow, CHANAKYA_OFFICIAL_SOCIAL_LINKS } from '../src/components/common/ChanakyaSocialFollow';
 import { MOCK_MEMBERS, MOCK_PAPERS, MOCK_POSTS } from '../src/mock-data';
@@ -304,5 +305,21 @@ describe('Chanakya UI Components', () => {
     expect(screen.getByText('Departmental Output & Activity Benchmark')).toBeInTheDocument();
     expect(screen.getByText('Topic Velocity & Poisson Z-Score Leaderboard')).toBeInTheDocument();
     expect(screen.getByLabelText('Filter by School')).toBeInTheDocument();
+  });
+
+  it('renders enhanced AdminMembersPage, AdminMonitoringPage, and AdminReportsPage controls', () => {
+    render(
+      <BrowserRouter>
+        <AdminMembersPage />
+        <AdminMonitoringPage />
+        <AdminReportsPage />
+      </BrowserRouter>
+    );
+
+    expect(screen.getByText('+ Provision Scholar')).toBeInTheDocument();
+    expect(screen.getByText('Export Roster CSV')).toBeInTheDocument();
+    expect(screen.getByText(/Community Posts Inspector/i)).toBeInTheDocument();
+    expect(screen.getByText('Security Audit Trail')).toBeInTheDocument();
+    expect(screen.getByText(/Complete Institutional Member & Verified Faculty Roster/i)).toBeInTheDocument();
   });
 });

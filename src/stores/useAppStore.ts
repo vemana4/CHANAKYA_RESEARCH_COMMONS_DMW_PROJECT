@@ -1234,5 +1234,6 @@ export function useAppStore() {
     updateAnnouncement,
     deleteAnnouncement,
     syncOfficialNews,
+    hydrateFromBackend,
   };
 }

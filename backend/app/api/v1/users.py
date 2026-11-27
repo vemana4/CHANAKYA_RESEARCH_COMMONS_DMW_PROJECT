@@ -1,7 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from typing import Optional, List
 from pydantic import BaseModel
+from urllib.parse import quote
 import secrets
+import uuid
+from datetime import datetime, timezone
 from app.infrastructure.database.repository import db
 from app.core.permissions import get_current_user, require_role, CurrentUser
 from app.core.security import get_password_hash
@@ -25,6 +28,19 @@ class AdminStatusUpdateRequest(BaseModel):
 
 class AdminVerifyUpdateRequest(BaseModel):
     is_verified: bool
+
+class AdminCreateUserRequest(BaseModel):
+    name: str
+    email: str
+    role: str = "student"
+    school: str = "School of Engineering"
+    department: str = "Computer Science & Engineering"
+    designation: Optional[str] = None
+    research_interests: Optional[List[str]] = None
+
+class AdminBulkActionRequest(BaseModel):
+    user_ids: List[str]
+    action: str  # verify | unverify | suspend | activate
 
 @router.get("")
 def list_members(
@@ -385,3 +401,119 @@ def reset_user_password(
         "message": f"Password reset successfully for '{user_id}'.",
         "temporary_password": temp_pass
     }
+
+@router.post("")
+def admin_create_user(
+    req: AdminCreateUserRequest,
+    admin: CurrentUser = Depends(require_role(["admin"])),
+):
+    """Admin-only creation/provisioning of a new university scholar account."""
+    clean_email = req.email.strip().lower()
+    if "@" not in clean_email:
+        raise HTTPException(status_code=400, detail="Valid university email is required.")
+    if any((u.get("email") or "").lower() == clean_email for u in db.users.values()):
+        raise HTTPException(status_code=409, detail=f"Account with email '{clean_email}' already exists.")
+
+    valid_roles = {"student", "faculty", "researcher", "admin"}
+    clean_role = req.role.lower().strip()
+    if clean_role not in valid_roles:
+        raise HTTPException(status_code=400, detail=f"Invalid role '{req.role}'.")
+
+    new_uid = f"usr-{clean_role}-{uuid.uuid4().hex[:6]}"
+    temp_pass = f"CU-{secrets.token_hex(4).upper()}#"
+    avatar_url = f"https://ui-avatars.com/api/?name={quote(req.name.strip())}&background=002561&color=fff&size=256"
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    user_doc = {
+        "id": new_uid,
+        "email": clean_email,
+        "name": req.name.strip(),
+        "role": clean_role,
+        "status": "active",
+        "password_hash": get_password_hash(temp_pass),
+        "created_at": now_iso,
+    }
+    prof_doc = {
+        "user_id": new_uid,
+        "name": req.name.strip(),
+        "role": clean_role,
+        "school": req.school.strip() or "School of Engineering",
+        "department": req.department.strip() or "Computer Science & Engineering",
+        "designation": req.designation or clean_role.capitalize(),
+        "avatar_url": avatar_url,
+        "research_interests": req.research_interests or ["Interdisciplinary Research"],
+        "bio": f"Provisioned institutional {clean_role} member in {req.department}.",
+        "is_verified": True,
+        "followers": [],
+        "following": [],
+    }
+    db.users[new_uid] = user_doc
+    db.profiles[new_uid] = prof_doc
+    db.save()
+    db.record_audit(
+        actor_id=admin.id,
+        action="ADMIN_CREATE_USER",
+        resource=new_uid,
+        details={"email": clean_email, "role": clean_role, "school": req.school},
+    )
+    db.mutate_supabase("users", {k: v for k, v in user_doc.items() if k != "password_hash"})
+    db.mutate_supabase("profiles", prof_doc)
+
+    return {
+        "status": "success",
+        "temporary_password": temp_pass,
+        "member": {
+            "id": new_uid,
+            "name": prof_doc["name"],
+            "email": clean_email,
+            "role": clean_role,
+            "school": prof_doc["school"],
+            "department": prof_doc["department"],
+            "avatar": avatar_url,
+            "designation": prof_doc["designation"],
+            "research_interests": prof_doc["research_interests"],
+            "bio": prof_doc["bio"],
+            "is_verified": True,
+            "status": "active",
+            "followers_count": 0,
+            "following_count": 0,
+            "publication_count": 0,
+        },
+    }
+
+@router.post("/bulk-action")
+def admin_bulk_user_action(
+    req: AdminBulkActionRequest,
+    admin: CurrentUser = Depends(require_role(["admin"])),
+):
+    """Admin-only batch operations on multiple user accounts."""
+    action = req.action.lower().strip()
+    if action not in {"verify", "unverify", "suspend", "activate"}:
+        raise HTTPException(status_code=400, detail=f"Unsupported bulk action '{req.action}'.")
+
+    updated_ids = []
+    for uid in req.user_ids:
+        if uid == admin.id and action == "suspend":
+            continue
+        user = db.users.get(uid)
+        prof = db.profiles.get(uid)
+        if not user and not prof:
+            continue
+        if action == "verify" and prof:
+            prof["is_verified"] = True
+        elif action == "unverify" and prof:
+            prof["is_verified"] = False
+        elif action == "suspend" and user:
+            user["status"] = "suspended"
+        elif action == "activate" and user:
+            user["status"] = "active"
+        updated_ids.append(uid)
+
+    db.save()
+    db.record_audit(
+        actor_id=admin.id,
+        action="ADMIN_BULK_USER_ACTION",
+        resource=f"users:{len(updated_ids)}",
+        details={"action": action, "count": len(updated_ids)},
+    )
+    return {"status": "success", "action": action, "updated_count": len(updated_ids), "updated_ids": updated_ids}

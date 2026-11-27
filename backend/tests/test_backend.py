@@ -1219,6 +1219,47 @@ def test_trends_analytics_endpoint():
     assert school_res.json()["summary"]["school"] == "School of Engineering"
 
 
+def test_admin_governance_controls_and_audit():
+    headers = _login_headers("admin@demo.edu", role="admin")
+
+    # 1. System Health
+    health = client.get("/api/v1/admin/analytics/system-health", headers=headers)
+    assert health.status_code == 200
+    assert health.json()["warehouse"]["fact_research_activity"] >= 10000
+
+    # 2. Provision user + bulk verify + delete cleanup
+    test_email = "test.provisioned@chanakyauniversity.edu.in"
+    created = client.post(
+        "/api/v1/admin/users",
+        json={
+            "name": "Test Provisioned Fellow",
+            "email": test_email,
+            "role": "researcher",
+            "school": "School of Engineering",
+            "department": "Computer Science & Engineering",
+        },
+        headers=headers,
+    )
+    assert created.status_code == 200
+    uid = created.json()["member"]["id"]
+    try:
+        bulk = client.post(
+            "/api/v1/admin/users/bulk-action",
+            json={"user_ids": [uid], "action": "suspend"},
+            headers=headers,
+        )
+        assert bulk.status_code == 200
+        assert bulk.json()["updated_count"] == 1
+    finally:
+        client.delete(f"/api/v1/admin/users/{uid}", headers=headers)
+
+    # 3. Audit logs
+    logs = client.get("/api/v1/admin/analytics/audit-logs?limit=20&action=ADMIN", headers=headers)
+    assert logs.status_code == 200
+    assert len(logs.json()) >= 1
+    assert any("ADMIN_" in e["action"] for e in logs.json())
+
+
 
 
 

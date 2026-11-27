@@ -425,6 +425,31 @@ class ApiService {
     });
   }
 
+  async adminCreateUser(payload: {
+    name: string;
+    email: string;
+    role: string;
+    school: string;
+    department: string;
+    designation?: string;
+    research_interests?: string[];
+  }) {
+    return this.request<{ status: string; temporary_password: string; member: any }>('/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async adminBulkUserAction(userIds: string[], action: 'verify' | 'unverify' | 'suspend' | 'activate') {
+    return this.request<{ status: string; action: string; updated_count: number; updated_ids: string[] }>(
+      '/admin/users/bulk-action',
+      {
+        method: 'POST',
+        body: JSON.stringify({ user_ids: userIds, action }),
+      }
+    );
+  }
+
   // --- F5 Unified Hybrid Search ---
   async search(query: string, mode: 'hybrid' | 'keyword' | 'semantic' = 'hybrid', department?: string, year?: number) {
     return this.request<HybridSearchResult>('/search', {
@@ -617,6 +642,37 @@ class ApiService {
     const res = await fetch(`${API_BASE_URL}/admin/analytics/export`, { headers });
     if (!res.ok) throw new Error(`Export failed: ${res.status}`);
     return res.text();
+  }
+
+  async getAdminAuditLogs(limit: number = 100, action: string = 'all') {
+    const qs = new URLSearchParams({ limit: String(limit), action });
+    return this.request<
+      Array<{
+        id: string;
+        actor_id: string;
+        actor_name: string;
+        actor_role: string;
+        action: string;
+        resource: string;
+        details: Record<string, any>;
+        timestamp: string;
+      }>
+    >(`/admin/analytics/audit-logs?${qs.toString()}`);
+  }
+
+  async getAdminSystemHealth() {
+    return this.request<{
+      operational_store: Record<string, number>;
+      warehouse: { status: string; fact_research_activity: number; dim_paper: number };
+      integrations: { cloudflare_r2: boolean; supabase: boolean; redis_cache: boolean };
+    }>('/admin/analytics/system-health');
+  }
+
+  async refreshAdminWarehouse() {
+    return this.request<{ status: string; fact_research_activity: number; papers: number; users: number }>(
+      '/admin/analytics/refresh-warehouse',
+      { method: 'POST' }
+    );
   }
 
   // --- F3 Library Notes, Collections & Save Actions ---
