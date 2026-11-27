@@ -39,7 +39,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     role === 'researcher' ? '/researcher/dashboard' : '/student/dashboard';
 
   const userProfilePath = 
-    role === 'admin' ? '/admin/members' :
+    role === 'admin' ? '/admin/profile' :
     role === 'faculty' ? '/faculty/profile' :
     role === 'researcher' ? '/researcher/profile' : '/student/profile';
 
@@ -69,6 +69,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     { label: 'Institutional Reports', path: '/admin/reports', icon: FileText },
     { label: 'Unified Search (Admin)', path: '/search', icon: Search },
     { label: 'AI Research Assistant', path: '/assistant', icon: Bot },
+    { label: 'My Research Profile', path: '/admin/profile', icon: UserCircle },
     { label: 'System Settings', path: '/settings/account', icon: Settings },
   ];
 

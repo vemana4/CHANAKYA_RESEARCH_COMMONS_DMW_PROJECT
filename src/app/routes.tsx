@@ -181,6 +181,8 @@ export const AppRoutes: React.FC = () => {
         {/* Administrator Workspace Routes (F9) */}
         <Route path="/admin" element={<RequireRole allowedRoles={['admin']}><AdminDashboard /></RequireRole>} />
         <Route path="/admin/dashboard" element={<RequireRole allowedRoles={['admin']}><AdminDashboard /></RequireRole>} />
+        <Route path="/admin/profile" element={<RequireRole allowedRoles={['admin']}><MemberProfilePage isCurrentProfile={true} /></RequireRole>} />
+        <Route path="/admin/profile/edit" element={<RequireRole allowedRoles={['admin']}><MemberProfilePage isCurrentProfile={true} /></RequireRole>} />
         <Route path="/admin/analytics" element={<RequireRole allowedRoles={['admin']}><AdminDashboard /></RequireRole>} />
         <Route path="/admin/analytics/departments" element={<RequireRole allowedRoles={['admin']}><AdminDashboard /></RequireRole>} />
         <Route path="/admin/analytics/topics" element={<RequireRole allowedRoles={['admin']}><TrendsPage /></RequireRole>} />

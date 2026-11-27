@@ -256,7 +256,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen }
                     <Link
                       to={
                         currentUser.role === 'admin'
-                          ? '/admin/members'
+                          ? '/admin/profile'
                           : currentUser.role === 'faculty'
                           ? '/faculty/profile'
                           : currentUser.role === 'researcher'
