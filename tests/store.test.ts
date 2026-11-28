@@ -129,7 +129,7 @@ describe('Chanakya Research Commons State Store', () => {
     const initialMsgCount = activeConv?.messages.length || 0;
 
     act(() => {
-      result.current.sendAssistantMessage('Explain drug repurposing models at Chanakya University.');
+      result.current.sendAssistantMessage('Explain structural helicase and DNA repair mechanisms.');
     });
     const updatedConv = result.current.conversations.find(c => c.id === result.current.activeConversationId);
 
@@ -137,6 +137,14 @@ describe('Chanakya Research Commons State Store', () => {
     const lastMsg = updatedConv?.messages[updatedConv.messages.length - 1];
     expect(lastMsg?.sender).toBe('assistant');
     expect(lastMsg?.citations?.length).toBeGreaterThan(0);
+
+    act(() => {
+      result.current.sendAssistantMessage('hi');
+    });
+    const afterHi = result.current.conversations.find(c => c.id === result.current.activeConversationId);
+    const hiReply = afterHi?.messages[afterHi.messages.length - 1];
+    expect(hiReply?.sender).toBe('assistant');
+    expect(hiReply?.citations?.length || 0).toBe(0);
   });
 
   it('parses failed localhost Supabase redirects and verify links for recovery', () => {

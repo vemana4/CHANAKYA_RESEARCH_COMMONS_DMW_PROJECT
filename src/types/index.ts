@@ -204,6 +204,7 @@ export interface AssistantMessage {
   sender: 'user' | 'assistant';
   content: string;
   timestamp: string;
+  isPending?: boolean;
   citations?: {
     id: string;
     number: number;

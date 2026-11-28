@@ -221,7 +221,9 @@ export const ResearchAssistantPage: React.FC = () => {
 
         {/* Messages List Area */}
         <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6">
-          {activeConv.messages.map((msg) => (
+          {activeConv.messages
+            .filter((msg) => !(msg.isPending && isTyping))
+            .map((msg) => (
             <div
               key={msg.id}
               className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'} space-y-2`}

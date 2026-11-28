@@ -1076,6 +1076,24 @@ def test_gemini_agent_rag_integration():
             assert fdata["provider"] == "pollinations_free"
             assert fdata["model"] == "openai-fast"
             assert "Zero-key free synthesis [1]." in fdata["answer"]
+
+        # 4. Verify casual greeting ("hi") does NOT inject random paper citations
+        hi_mock_resp = MagicMock()
+        hi_mock_resp.status_code = 200
+        hi_mock_resp.json.return_value = {
+            "model": "openai-fast",
+            "choices": [{"message": {"content": "Hi there! How can I help with your research today?"}}],
+        }
+        with patch("rag.research_assistant.httpx.post", return_value=hi_mock_resp):
+            hi_res = client.post("/api/v1/assistant/chat", json={
+                "question": "hi",
+                "preferred_provider": "pollinations_free",
+            }, headers=headers)
+            assert hi_res.status_code == 200
+            hdata = hi_res.json()
+            assert hdata["citations"] == []
+            assert hdata["retrieved_passages"] == []
+            assert "Hi there!" in hdata["answer"]
     finally:
         settings.GEMINI_API_KEY = orig_key
         settings.GEMINI_MODEL = orig_model

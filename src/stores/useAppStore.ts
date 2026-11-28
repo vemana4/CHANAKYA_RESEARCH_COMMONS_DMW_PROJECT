@@ -923,23 +923,35 @@ export function useAppStore() {
       timestamp: 'Just now'
     };
 
-    // Synthesize instant smart response with real citations
-    const matchedPaper = globalState.papers.find(p => 
-      content.toLowerCase().includes('drug') || 
-      content.toLowerCase().includes('bio') || 
-      content.toLowerCase().includes('graph') ||
-      content.toLowerCase().includes('privacy') ||
-      content.toLowerCase().includes('quantum')
-    ) || globalState.papers[0];
+    const normalized = content.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const greetingSet = new Set([
+      'hi', 'hii', 'hiii', 'hello', 'hey', 'heyy', 'hola', 'namaste', 'yo', 'sup',
+      'good morning', 'good afternoon', 'good evening', 'how are you', 'whats up',
+      'who are you', 'what can you do', 'help', 'thanks', 'thank you', 'bye', 'ok', 'okay'
+    ]);
+    const stopSet = new Set([
+      'explain', 'summarize', 'compare', 'research', 'models', 'model', 'paper', 'papers',
+      'chanakya', 'university', 'recent', 'developments', 'what', 'which', 'where', 'when',
+      'with', 'from', 'about', 'that', 'this', 'have', 'here', 'show', 'tell', 'give', 'help'
+    ]);
+    const isCasual =
+      greetingSet.has(normalized) ||
+      (normalized.split(' ').length <= 3 &&
+        ['hi', 'hii', 'hello', 'hey', 'thanks', 'bye'].includes(normalized.split(' ')[0]));
 
-    const aiMsgId = `msg-ai-${Date.now()}`;
-    const initialAiMsg = {
-      id: aiMsgId,
-      sender: 'assistant' as const,
-      content: `Based on Chanakya University's indexed research repository and affiliated scholarly archives, here is an analytical breakdown of your query:\n\n### Key Research Insights:\n- **Methodological Innovation**: The primary investigated methodology leverages **${matchedPaper.title}** [1], demonstrating robust empirical metrics.\n- **Departmental Synergy**: Contributions from **${matchedPaper.school}** (${matchedPaper.department}) emphasize interdisciplinary data validation.\n- **Open Science Availability**: Preprints and benchmark models are accessible via **${matchedPaper.source}** and institutional open repository vaults.\n\n*Would you like me to formulate a comparative table with complementary papers or extract methodology notes for your literature review?*`,
-      timestamp: 'Just now',
-      citations: [
-        {
+    const queryTokens = normalized
+      .split(' ')
+      .filter((w) => w.length >= 4 && !stopSet.has(w));
+
+    const matchedPaper = !isCasual && queryTokens.length > 0
+      ? globalState.papers.find((p) => {
+          const blob = `${p.title} ${p.primaryTopic} ${p.keywords.join(' ')} ${p.abstract}`.toLowerCase();
+          return queryTokens.some((tok) => blob.includes(tok));
+        })
+      : undefined;
+
+    const fallbackCitations = matchedPaper
+      ? [{
           id: `cit-${matchedPaper.id}`,
           number: 1,
           title: matchedPaper.title,
@@ -948,13 +960,28 @@ export function useAppStore() {
           source: `${matchedPaper.source} / ${matchedPaper.journalOrConference}`,
           retrievedPassage: matchedPaper.abstract.substring(0, 240) + '...',
           url: matchedPaper.url || `https://doi.org/${matchedPaper.doi}`
-        }
-      ]
+        }]
+      : [];
+
+    const fallbackText = isCasual
+      ? `Hi! I'm your Chanakya University Research Assistant. Ask me any research, coding, or methodology question, or ask to explore our ${globalState.papers.length} indexed papers and ${globalState.members.length} scholars!`
+      : matchedPaper
+        ? `Based on Chanakya University's repository, **${matchedPaper.title}** [1] in **${matchedPaper.school}** examines methodology closely aligned with your query: ${matchedPaper.abstract.substring(0, 220)}...`
+        : `I didn't find a direct paper match for "${content.trim()}" in the local cache — ask with topic keywords or connect online to synthesize with our free-tier AI models.`;
+
+    const aiMsgId = `msg-ai-${Date.now()}`;
+    const initialAiMsg = {
+      id: aiMsgId,
+      sender: 'assistant' as const,
+      isPending: true,
+      content: fallbackText,
+      timestamp: 'Just now',
+      citations: fallbackCitations
     };
 
     const updatedConv: AssistantConversation = {
       ...activeConv,
-      title: activeConv.title === 'New Scholarly Inquiry' ? content.slice(0, 32) + '...' : activeConv.title,
+      title: activeConv.title === 'New Scholarly Inquiry' ? content.slice(0, 32) + (content.length > 32 ? '...' : '') : activeConv.title,
       updatedAt: 'Just now',
       messages: [...activeConv.messages, userMsg, initialAiMsg]
     };
@@ -965,10 +992,10 @@ export function useAppStore() {
     setStorage(STORAGE_KEYS.CONVERSATIONS, globalState.conversations);
     notifyListeners();
 
-    // Call FastAPI Grounded RAG + Free-Tier LLM backend to enrich answer with neural passages
+    // Call FastAPI Grounded RAG + Free-Tier LLM backend to replace pending bubble with live synthesis
     return api.askAssistant(content, activeConv.id, preferredProvider, preferredModel).then(res => {
       if (!res || !res.answer) return;
-      const citations = res.citations.map((c, idx) => ({
+      const citations = (res.citations || []).map((c, idx) => ({
         id: `cit-${c.paper_id}`,
         number: idx + 1,
         title: c.title,
@@ -991,11 +1018,12 @@ export function useAppStore() {
               ? `OpenRouter Free (${res.model})`
               : res.provider === 'pollinations_free'
                 ? `Pollinations Free AI (${res.model})`
-                : `Grounded RAG (${res.model || 'Local'})`;
+                : `Chanakya AI`;
 
       const enrichedAiMsg = {
         id: aiMsgId,
         sender: 'assistant' as const,
+        isPending: false,
         content: res.answer,
         timestamp: providerLabel,
         citations
@@ -1013,7 +1041,18 @@ export function useAppStore() {
       setStorage(STORAGE_KEYS.CONVERSATIONS, globalState.conversations);
       notifyListeners();
     }).catch(() => {
-      // Backend offline, initial intelligent synthesis remains active
+      // Clear pending flag so offline conversational/fallback message renders cleanly
+      globalState.conversations = globalState.conversations.map(c => {
+        if (c.id === updatedConv.id) {
+          return {
+            ...c,
+            messages: c.messages.map(m => m.id === aiMsgId ? { ...m, isPending: false } : m)
+          };
+        }
+        return c;
+      });
+      setStorage(STORAGE_KEYS.CONVERSATIONS, globalState.conversations);
+      notifyListeners();
     });
   };
 
