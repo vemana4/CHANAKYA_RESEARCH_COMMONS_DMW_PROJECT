@@ -68,6 +68,26 @@ class UpstashCache:
         expire_at = time.time() + ttl_seconds if ttl_seconds else None
         self.local_cache[key] = (value, expire_at)
 
+    def cmd(self, *parts: Any) -> Optional[Any]:
+        """Execute an arbitrary Upstash Redis REST command (e.g., INCR, ZINCRBY, LPUSH)."""
+        if self.is_connected:
+            try:
+                headers = {
+                    "Authorization": f"Bearer {self.rest_token}",
+                    "Content-Type": "application/json",
+                }
+                resp = httpx.post(
+                    self.rest_url,
+                    headers=headers,
+                    json=list(parts),
+                    timeout=2.0,
+                )
+                if resp.status_code == 200:
+                    return resp.json().get("result")
+            except Exception:
+                pass
+        return None
+
     def delete(self, key: str):
         if self.is_connected:
             try:

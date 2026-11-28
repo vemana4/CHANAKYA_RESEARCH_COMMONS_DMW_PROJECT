@@ -1198,6 +1198,7 @@ def test_v2_library_notes_topics_and_personalized_feed():
 
 
 def test_v2_search_minhash_dedup_and_association_rules():
+    import uuid
     headers = _login_headers("student@demo.edu", role="student")
     s_res = client.post("/api/v1/search", json={"query": "Quantum Kernel Genomic", "mode": "hybrid"}, headers=headers)
     assert s_res.status_code == 200
@@ -1205,6 +1206,16 @@ def test_v2_search_minhash_dedup_and_association_rules():
     meta = body["metadata"]
     assert meta["index_version"] == "v2.0-minhash-pagerank-tfidf"
     assert meta["deduplicated_clusters_merged"] >= 1
+    assert "Redis" in body.get("cached_by", "")
+
+    # Verify authenticated search populates & hits Redis cache
+    fresh_q = f"Quantum Graph {uuid.uuid4().hex[:6]}"
+    first = client.post("/api/v1/search", json={"query": fresh_q, "mode": "hybrid"}, headers=headers)
+    assert first.status_code == 200
+    assert "saved to Upstash Redis" in first.json().get("cached_by", "")
+    second = client.post("/api/v1/search", json={"query": fresh_q, "mode": "hybrid"}, headers=headers)
+    assert second.status_code == 200
+    assert second.json().get("cached_by") == "Upstash Serverless Redis"
 
     # Check university_library contains Faculty DOI papers
     lib_res = client.post("/api/v1/search", json={"query": "DExH DNA helicase", "mode": "hybrid"}, headers=headers)

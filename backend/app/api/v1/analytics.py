@@ -119,7 +119,7 @@ def get_system_health(user: CurrentUser = Depends(require_role(["admin"]))):
         "integrations": {
             "cloudflare_r2": bool(r2_storage.is_configured),
             "supabase": bool(settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY),
-            "redis_cache": bool(getattr(cache, "enabled", False)),
+            "redis_cache": bool(getattr(cache, "is_connected", False)),
         },
     }
 
