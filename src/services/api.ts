@@ -598,15 +598,37 @@ class ApiService {
     });
   }
 
-  // --- F8 Grounded Research Assistant (RAG + Gemini AI) ---
+  // --- F8 Grounded Research Assistant (Free-Tier Multi-Provider RAG) ---
   async getAssistantStatus() {
-    return this.request<{ provider: string; gemini_connected: boolean; model: string }>('/assistant/status');
+    return this.request<{
+      provider: string;
+      gemini_connected: boolean;
+      free_tier_connected?: boolean;
+      model: string;
+      available_providers?: Array<{
+        id: string;
+        label: string;
+        model: string;
+        configured: boolean;
+        requires_key: boolean;
+      }>;
+    }>('/assistant/status');
   }
 
-  async askAssistant(question: string, conversationId?: string): Promise<AssistantResponse> {
+  async askAssistant(
+    question: string,
+    conversationId?: string,
+    preferredProvider?: string,
+    preferredModel?: string
+  ): Promise<AssistantResponse> {
     return this.request<AssistantResponse>('/assistant/chat', {
       method: 'POST',
-      body: JSON.stringify({ question, conversation_id: conversationId }),
+      body: JSON.stringify({
+        question,
+        conversation_id: conversationId,
+        ...(preferredProvider ? { preferred_provider: preferredProvider } : {}),
+        ...(preferredModel ? { preferred_model: preferredModel } : {}),
+      }),
     });
   }
 

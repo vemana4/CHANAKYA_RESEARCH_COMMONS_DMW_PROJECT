@@ -10,6 +10,7 @@ import { ProfilePhotoEditModal } from '../src/components/profile/ProfilePhotoEdi
 import { ProfileInsightsCard } from '../src/components/profile/ProfileInsightsCard';
 import { TrendsPage } from '../src/pages/trends/TrendsPage';
 import { AdminMembersPage, AdminMonitoringPage, AdminReportsPage } from '../src/pages/admin/AdminManagementPages';
+import { ResearchAssistantPage } from '../src/pages/assistant/ResearchAssistantPage';
 import { UniversityNewsSection } from '../src/components/news/UniversityNewsSection';
 import { ChanakyaSocialFollow, CHANAKYA_OFFICIAL_SOCIAL_LINKS } from '../src/components/common/ChanakyaSocialFollow';
 import { MOCK_MEMBERS, MOCK_PAPERS, MOCK_POSTS } from '../src/mock-data';
@@ -321,5 +322,17 @@ describe('Chanakya UI Components', () => {
     expect(screen.getByText(/Community Posts Inspector/i)).toBeInTheDocument();
     expect(screen.getByText('Security Audit Trail')).toBeInTheDocument();
     expect(screen.getByText(/Complete Institutional Member & Verified Faculty Roster/i)).toBeInTheDocument();
+  });
+
+  it('renders ResearchAssistantPage with Free-Tier AI model selector and grounded citations', () => {
+    window.HTMLElement.prototype.scrollIntoView = () => {};
+    render(
+      <BrowserRouter>
+        <ResearchAssistantPage />
+      </BrowserRouter>
+    );
+
+    expect(screen.getByLabelText('Free-Tier AI Model')).toBeInTheDocument();
+    expect(screen.getByText(/New Research Inquiry/i)).toBeInTheDocument();
   });
 });

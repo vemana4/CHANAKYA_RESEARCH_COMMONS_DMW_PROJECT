@@ -908,7 +908,11 @@ export function useAppStore() {
     return newConv.id;
   };
 
-  const sendAssistantMessage = (content: string) => {
+  const sendAssistantMessage = (
+    content: string,
+    preferredProvider?: string,
+    preferredModel?: string
+  ) => {
     const activeConv = globalState.conversations.find(c => c.id === globalState.activeConversationId);
     if (!activeConv) return;
 
@@ -961,8 +965,8 @@ export function useAppStore() {
     setStorage(STORAGE_KEYS.CONVERSATIONS, globalState.conversations);
     notifyListeners();
 
-    // Call FastAPI Grounded RAG + Google Gemini backend to enrich answer with neural passages
-    return api.askAssistant(content, activeConv.id).then(res => {
+    // Call FastAPI Grounded RAG + Free-Tier LLM backend to enrich answer with neural passages
+    return api.askAssistant(content, activeConv.id, preferredProvider, preferredModel).then(res => {
       if (!res || !res.answer) return;
       const citations = res.citations.map((c, idx) => ({
         id: `cit-${c.paper_id}`,
@@ -978,11 +982,22 @@ export function useAppStore() {
         url: `https://doi.org/${c.doi}`
       }));
 
+      const providerLabel =
+        res.provider === 'google_gemini'
+          ? `Gemini (${res.model})`
+          : res.provider === 'groq_free'
+            ? `Groq Free (${res.model})`
+            : res.provider === 'openrouter_free'
+              ? `OpenRouter Free (${res.model})`
+              : res.provider === 'pollinations_free'
+                ? `Pollinations Free AI (${res.model})`
+                : `Grounded RAG (${res.model || 'Local'})`;
+
       const enrichedAiMsg = {
         id: aiMsgId,
         sender: 'assistant' as const,
         content: res.answer,
-        timestamp: res.model && res.provider === 'google_gemini' ? `Gemini (${res.model})` : 'Just now',
+        timestamp: providerLabel,
         citations
       };
 

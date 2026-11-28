@@ -33,9 +33,28 @@ export const ResearchAssistantPage: React.FC = () => {
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [expandedPassageId, setExpandedPassageId] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
-  const [geminiMeta, setGeminiMeta] = useState<{ connected: boolean; model: string }>({
+  const [selectedProvider, setSelectedProvider] = useState<string>('auto');
+  const [aiStatus, setAiStatus] = useState<{
+    connected: boolean;
+    provider: string;
+    model: string;
+    availableProviders: Array<{
+      id: string;
+      label: string;
+      model: string;
+      configured: boolean;
+      requires_key: boolean;
+    }>;
+  }>({
     connected: false,
-    model: 'Chanakya RAG',
+    provider: 'pollinations_free',
+    model: 'openai-fast',
+    availableProviders: [
+      { id: 'google_gemini', label: 'Google Gemini (Free Tier)', model: 'gemini-flash-lite-latest', configured: false, requires_key: true },
+      { id: 'groq_free', label: 'Groq Llama 3.3 (Free Tier)', model: 'llama-3.3-70b-versatile', configured: false, requires_key: true },
+      { id: 'openrouter_free', label: 'OpenRouter (:free Models)', model: 'meta-llama/llama-3.3-70b-instruct:free', configured: false, requires_key: true },
+      { id: 'pollinations_free', label: 'Pollinations OpenAI-Free (Zero-Key)', model: 'openai-fast', configured: true, requires_key: false },
+    ],
   });
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -46,7 +65,15 @@ export const ResearchAssistantPage: React.FC = () => {
     api
       .getAssistantStatus()
       .then((st) => {
-        setGeminiMeta({ connected: Boolean(st.gemini_connected), model: st.model });
+        setAiStatus((prev) => ({
+          connected: Boolean(st.free_tier_connected ?? st.gemini_connected),
+          provider: st.provider || prev.provider,
+          model: st.model || prev.model,
+          availableProviders:
+            Array.isArray(st.available_providers) && st.available_providers.length > 0
+              ? st.available_providers
+              : prev.availableProviders,
+        }));
       })
       .catch(() => {
         // fallback indicator stays passive
@@ -65,7 +92,10 @@ export const ResearchAssistantPage: React.FC = () => {
     setIsTyping(true);
 
     try {
-      await sendAssistantMessage(text.trim());
+      await sendAssistantMessage(
+        text.trim(),
+        selectedProvider === 'auto' ? undefined : selectedProvider
+      );
     } finally {
       setIsTyping(false);
     }
@@ -123,15 +153,23 @@ export const ResearchAssistantPage: React.FC = () => {
         </div>
 
         {/* Grounded AI Engine Status */}
-        <div className="pt-3 border-t border-chanakya-border/60 dark:border-slate-800 text-[10px] text-chanakya-slate space-y-1">
+        <div className="pt-3 border-t border-chanakya-border/60 dark:border-slate-800 text-[10px] text-chanakya-slate space-y-1.5">
           <p className="font-semibold text-chanakya-text dark:text-slate-300 flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-chanakya-gold" />
-            {geminiMeta.connected ? `Google Gemini (${geminiMeta.model})` : 'Retrieval-Augmented Assistant'}
+            <Sparkles className="w-3 h-3 text-chanakya-gold shrink-0" />
+            <span className="truncate">
+              {aiStatus.connected ? `${aiStatus.model} (Free Tier)` : 'Retrieval-Augmented Assistant'}
+            </span>
           </p>
           <p className="leading-tight">
-            {geminiMeta.connected
-              ? 'Live Gemini AI synthesis grounded with cited abstracts from the Chanakya University corpus.'
-              : 'Synthesizes answers grounded with verified passages from the Chanakya University corpus.'}
+            {aiStatus.provider === 'google_gemini'
+              ? 'Live Google Gemini free-tier synthesis with cited abstracts from the university corpus.'
+              : aiStatus.provider === 'groq_free'
+                ? 'Live Groq Llama 3.3 free-tier synthesis grounded in cited university abstracts.'
+                : aiStatus.provider === 'openrouter_free'
+                  ? 'Live OpenRouter :free model synthesis grounded in cited university abstracts.'
+                  : aiStatus.connected
+                    ? 'Connected to zero-key Pollinations Free AI model with fallback RAG grounding.'
+                    : 'Synthesizes answers grounded with verified passages from the Chanakya University corpus.'}
           </p>
         </div>
       </div>
@@ -155,7 +193,21 @@ export const ResearchAssistantPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            <select
+              aria-label="Free-Tier AI Model"
+              value={selectedProvider}
+              onChange={(e) => setSelectedProvider(e.target.value)}
+              className="text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-chanakya-soft-grey dark:bg-slate-800 border border-chanakya-border dark:border-slate-700 text-chanakya-navy dark:text-white focus:outline-none"
+            >
+              <option value="auto">Auto Free-Tier ({aiStatus.model})</option>
+              {aiStatus.availableProviders.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label} {p.configured ? '✓' : '(Key Required)'}
+                </option>
+              ))}
+            </select>
+
             <button
               onClick={clearActiveConversation}
               className="p-1.5 rounded-lg text-chanakya-slate hover:text-rose-600 hover:bg-chanakya-soft-grey text-xs flex items-center gap-1"

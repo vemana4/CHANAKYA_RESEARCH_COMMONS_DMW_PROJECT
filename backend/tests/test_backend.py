@@ -1018,6 +1018,8 @@ def test_gemini_agent_rag_integration():
     assert st.status_code == 200
     assert "provider" in st.json()
     assert "gemini_connected" in st.json()
+    assert st.json()["free_tier_connected"] is True
+    assert len(st.json()["available_providers"]) == 4
 
     interactions_sample = {
         "steps": [
@@ -1055,6 +1057,25 @@ def test_gemini_agent_rag_integration():
             assert len(data["citations"]) > 0
             assert "paper_id" in data["retrieved_passages"][0]
             assert mock_gem_post.call_count >= 1
+
+        # 3. Verify zero-key free-tier Pollinations provider works when preferred or when Gemini key is absent
+        settings.GEMINI_API_KEY = ""
+        mock_poll_resp = MagicMock()
+        mock_poll_resp.status_code = 200
+        mock_poll_resp.json.return_value = {
+            "model": "openai-fast",
+            "choices": [{"message": {"content": "Zero-key free synthesis [1]."}}],
+        }
+        with patch("rag.research_assistant.httpx.post", return_value=mock_poll_resp):
+            free_res = client.post("/api/v1/assistant/chat", json={
+                "question": "Summarize recent Graph Neural Networks work",
+                "preferred_provider": "pollinations_free",
+            }, headers=headers)
+            assert free_res.status_code == 200
+            fdata = free_res.json()
+            assert fdata["provider"] == "pollinations_free"
+            assert fdata["model"] == "openai-fast"
+            assert "Zero-key free synthesis [1]." in fdata["answer"]
     finally:
         settings.GEMINI_API_KEY = orig_key
         settings.GEMINI_MODEL = orig_model

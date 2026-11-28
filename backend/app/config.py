@@ -114,9 +114,15 @@ class Settings(BaseSettings):
     # Ingestion user agent
     USER_AGENT: str = "ChanakyaResearchCommons/1.0 (academic-project; chanakyauniversity.edu.in)"
 
-    # Gemini AI Research Agent (F8 Grounded RAG)
+    # Free-Tier AI Research Agent Providers (F8 Grounded RAG)
     GEMINI_API_KEY: Optional[str] = os.getenv("GEMINI_API_KEY", None)
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest")
+    GROQ_API_KEY: Optional[str] = os.getenv("GROQ_API_KEY", None)
+    GROQ_MODEL: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+    OPENROUTER_API_KEY: Optional[str] = os.getenv("OPENROUTER_API_KEY", None)
+    OPENROUTER_MODEL: str = os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free")
+    POLLINATIONS_MODEL: str = os.getenv("POLLINATIONS_MODEL", "openai-fast")
+    FREE_AI_FALLBACK_ENABLED: bool = os.getenv("FREE_AI_FALLBACK_ENABLED", "true").lower() == "true"
 
 
 settings = Settings()

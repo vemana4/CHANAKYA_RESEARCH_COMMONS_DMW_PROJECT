@@ -6,15 +6,25 @@ from app.config import settings
 
 
 class ResearchAssistantRAG:
-    """F8 Grounded Research Assistant with Verified Citations, Retrieved Passages, and Google Gemini Synthesis."""
+    """F8 Grounded Research Assistant with Free-Tier Multi-Provider LLM Synthesis (Gemini, Groq, OpenRouter, Pollinations)."""
 
     FALLBACK_MODELS = [
         "gemini-flash-lite-latest",
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
         "gemini-flash-latest",
-        "gemini-3.6-flash",
-        "gemini-3.8-flash",
+    ]
+
+    GROQ_FREE_MODELS = [
+        "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant",
+    ]
+
+    OPENROUTER_FREE_MODELS = [
+        "meta-llama/llama-3.3-70b-instruct:free",
+        "google/gemini-2.0-flash-exp:free",
+        "mistralai/mistral-small-3.1-24b-instruct:free",
     ]
 
     def __init__(self, db_repo):
@@ -22,7 +32,6 @@ class ResearchAssistantRAG:
 
     @staticmethod
     def _extract_gemini_text(payload: Dict[str, Any]) -> Optional[str]:
-        # Gemini Interactions API format: steps[].{type: "model_output", content: [{type: "text", text: "..."}]}
         model_chunks: List[str] = []
         for step in payload.get("steps", []) or []:
             if not isinstance(step, dict):
@@ -40,14 +49,12 @@ class ResearchAssistantRAG:
         if model_chunks:
             return "\n".join(model_chunks).strip()
 
-        # Standard generateContent format
         for cand in payload.get("candidates", []) or []:
             parts = (cand.get("content") or {}).get("parts") or []
             chunks = [p.get("text", "") for p in parts if isinstance(p, dict) and p.get("text")]
             if chunks:
                 return "\n".join(chunks).strip()
 
-        # Legacy outputs list fallback
         for out in payload.get("outputs", []) or []:
             if isinstance(out, dict):
                 if isinstance(out.get("text"), str) and out["text"].strip():
@@ -58,16 +65,12 @@ class ResearchAssistantRAG:
                     return "\n".join(chunks).strip()
         return None
 
-    def _call_gemini(
-        self,
+    @staticmethod
+    def _build_prompts(
         question: str,
         top_candidates: List[Dict[str, Any]],
         history: List[Dict[str, Any]],
-    ) -> Tuple[Optional[str], Optional[str]]:
-        api_key = (settings.GEMINI_API_KEY or "").strip()
-        if not api_key:
-            return None, None
-
+    ) -> Tuple[str, str]:
         sources_block = []
         for idx, paper in enumerate(top_candidates, start=1):
             authors = ", ".join(paper.get("authors") or ["Chanakya Researcher"])
@@ -88,28 +91,43 @@ class ResearchAssistantRAG:
             "Cite retrieved papers inline using [1], [2], [3] matching their reference numbers. "
             "If the user's question extends beyond the retrieved abstracts, clearly distinguish between retrieved findings and general scholarly context."
         )
-        full_prompt = (
-            f"{system_prompt}\n\n"
-            f"RETRIEVED SCHOLARLY SOURCES:\n" + ("\n\n".join(sources_block) if sources_block else "None matched.") + "\n\n"
+        user_prompt = (
+            "RETRIEVED SCHOLARLY SOURCES:\n"
+            + ("\n\n".join(sources_block) if sources_block else "None matched.")
+            + "\n\n"
             + ("RECENT CONVERSATION CONTEXT:\n" + "\n---\n".join(history_lines) + "\n\n" if history_lines else "")
             + f"SCHOLAR QUESTION:\n{question}"
         )
+        return system_prompt, user_prompt
+
+    def _call_gemini(
+        self,
+        question: str,
+        top_candidates: List[Dict[str, Any]],
+        history: List[Dict[str, Any]],
+        preferred_model: Optional[str] = None,
+    ) -> Tuple[Optional[str], Optional[str]]:
+        api_key = (settings.GEMINI_API_KEY or "").strip()
+        if not api_key:
+            return None, None
+
+        system_prompt, user_prompt = self._build_prompts(question, top_candidates, history)
+        full_prompt = f"{system_prompt}\n\n{user_prompt}"
 
         models_to_try: List[str] = []
-        for m in [settings.GEMINI_MODEL, *self.FALLBACK_MODELS]:
+        for m in [preferred_model, settings.GEMINI_MODEL, *self.FALLBACK_MODELS]:
             if m and m not in models_to_try:
                 models_to_try.append(m)
 
         headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
 
         for model in models_to_try[:4]:
-            # Try Gemini Interactions API first (supports unified AQ.* Gemini agent keys)
             try:
                 resp = httpx.post(
                     "https://generativelanguage.googleapis.com/v1beta/interactions",
                     headers=headers,
                     json={"model": model, "input": full_prompt},
-                    timeout=7.0,
+                    timeout=8.0,
                 )
                 if resp.status_code == 200:
                     text = self._extract_gemini_text(resp.json())
@@ -118,7 +136,6 @@ class ResearchAssistantRAG:
             except Exception:
                 pass
 
-            # Secondary generateContent endpoint fallback
             try:
                 resp = httpx.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -127,7 +144,7 @@ class ResearchAssistantRAG:
                         "contents": [{"role": "user", "parts": [{"text": full_prompt}]}],
                         "generationConfig": {"temperature": 0.3, "maxOutputTokens": 900},
                     },
-                    timeout=7.0,
+                    timeout=8.0,
                 )
                 if resp.status_code == 200:
                     text = self._extract_gemini_text(resp.json())
@@ -138,21 +155,189 @@ class ResearchAssistantRAG:
 
         return None, None
 
+    def _call_openai_compatible(
+        self,
+        endpoint_url: str,
+        models: List[str],
+        question: str,
+        top_candidates: List[Dict[str, Any]],
+        history: List[Dict[str, Any]],
+        api_key: Optional[str] = None,
+        extra_headers: Optional[Dict[str, str]] = None,
+        timeout_sec: float = 10.0,
+    ) -> Tuple[Optional[str], Optional[str]]:
+        system_prompt, user_prompt = self._build_prompts(question, top_candidates, history)
+        headers: Dict[str, str] = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        if extra_headers:
+            headers.update(extra_headers)
+
+        for model in models:
+            if not model:
+                continue
+            try:
+                resp = httpx.post(
+                    endpoint_url,
+                    headers=headers,
+                    json={
+                        "model": model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        "temperature": 0.3,
+                        "max_tokens": 900,
+                    },
+                    timeout=timeout_sec,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    choices = data.get("choices") or []
+                    if choices and isinstance(choices[0], dict):
+                        content = ((choices[0].get("message") or {}).get("content") or "").strip()
+                        if content:
+                            resolved_model = data.get("model") or model
+                            return content, str(resolved_model)
+            except Exception:
+                pass
+        return None, None
+
+    def _call_groq(
+        self,
+        question: str,
+        top_candidates: List[Dict[str, Any]],
+        history: List[Dict[str, Any]],
+        preferred_model: Optional[str] = None,
+    ) -> Tuple[Optional[str], Optional[str]]:
+        key = (settings.GROQ_API_KEY or "").strip()
+        if not key:
+            return None, None
+        models = [m for m in [preferred_model, settings.GROQ_MODEL, *self.GROQ_FREE_MODELS] if m]
+        return self._call_openai_compatible(
+            "https://api.groq.com/openai/v1/chat/completions",
+            list(dict.fromkeys(models))[:2],
+            question,
+            top_candidates,
+            history,
+            api_key=key,
+        )
+
+    def _call_openrouter(
+        self,
+        question: str,
+        top_candidates: List[Dict[str, Any]],
+        history: List[Dict[str, Any]],
+        preferred_model: Optional[str] = None,
+    ) -> Tuple[Optional[str], Optional[str]]:
+        key = (settings.OPENROUTER_API_KEY or "").strip()
+        if not key:
+            return None, None
+        models = [m for m in [preferred_model, settings.OPENROUTER_MODEL, *self.OPENROUTER_FREE_MODELS] if m]
+        return self._call_openai_compatible(
+            "https://openrouter.ai/api/v1/chat/completions",
+            list(dict.fromkeys(models))[:2],
+            question,
+            top_candidates,
+            history,
+            api_key=key,
+            extra_headers={
+                "HTTP-Referer": "https://chanakya-research-commons-dmw-proje.vercel.app",
+                "X-Title": "Chanakya Research Commons",
+            },
+        )
+
+    def _call_pollinations_free(
+        self,
+        question: str,
+        top_candidates: List[Dict[str, Any]],
+        history: List[Dict[str, Any]],
+        preferred_model: Optional[str] = None,
+    ) -> Tuple[Optional[str], Optional[str]]:
+        if not settings.FREE_AI_FALLBACK_ENABLED:
+            return None, None
+        models = [m for m in [preferred_model, settings.POLLINATIONS_MODEL, "openai-fast", "openai"] if m]
+        return self._call_openai_compatible(
+            "https://text.pollinations.ai/openai",
+            list(dict.fromkeys(models))[:2],
+            question,
+            top_candidates,
+            history,
+            timeout_sec=10.0,
+        )
+
     def get_status(self) -> Dict[str, Any]:
-        configured = bool((settings.GEMINI_API_KEY or "").strip())
+        has_gemini = bool((settings.GEMINI_API_KEY or "").strip())
+        has_groq = bool((settings.GROQ_API_KEY or "").strip())
+        has_openrouter = bool((settings.OPENROUTER_API_KEY or "").strip())
+        has_pollinations = bool(settings.FREE_AI_FALLBACK_ENABLED)
+
+        if has_gemini:
+            primary_provider = "google_gemini"
+            primary_model = settings.GEMINI_MODEL
+        elif has_groq:
+            primary_provider = "groq_free"
+            primary_model = settings.GROQ_MODEL
+        elif has_openrouter:
+            primary_provider = "openrouter_free"
+            primary_model = settings.OPENROUTER_MODEL
+        elif has_pollinations:
+            primary_provider = "pollinations_free"
+            primary_model = settings.POLLINATIONS_MODEL
+        else:
+            primary_provider = "local_rag_fallback"
+            primary_model = "Chanakya-RAG-Grounded-v1.2"
+
+        available_providers = [
+            {
+                "id": "google_gemini",
+                "label": "Google Gemini (Free Tier)",
+                "model": settings.GEMINI_MODEL,
+                "configured": has_gemini,
+                "requires_key": True,
+            },
+            {
+                "id": "groq_free",
+                "label": "Groq Llama 3.3 (Free Tier)",
+                "model": settings.GROQ_MODEL,
+                "configured": has_groq,
+                "requires_key": True,
+            },
+            {
+                "id": "openrouter_free",
+                "label": "OpenRouter (:free Models)",
+                "model": settings.OPENROUTER_MODEL,
+                "configured": has_openrouter,
+                "requires_key": True,
+            },
+            {
+                "id": "pollinations_free",
+                "label": "Pollinations OpenAI-Free (Zero-Key)",
+                "model": settings.POLLINATIONS_MODEL,
+                "configured": has_pollinations,
+                "requires_key": False,
+            },
+        ]
+
         return {
-            "provider": "google_gemini" if configured else "local_rag_fallback",
-            "gemini_connected": configured,
-            "model": settings.GEMINI_MODEL if configured else "Chanakya-RAG-Grounded-v1.2",
+            "provider": primary_provider,
+            "gemini_connected": has_gemini,
+            "free_tier_connected": has_gemini or has_groq or has_openrouter or has_pollinations,
+            "model": primary_model,
+            "available_providers": available_providers,
         }
 
-    def answer_question(self, question: str, conversation_id: Optional[str] = None) -> Dict[str, Any]:
+    def answer_question(
+        self,
+        question: str,
+        conversation_id: Optional[str] = None,
+        preferred_provider: Optional[str] = None,
+        preferred_model: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """
-        Executes citation-grounded RAG retrieval across research papers:
-        1. Retrieval: Finds relevant papers & extracts text passages
-        2. Citations: Matches claims to specific paper metadata
-        3. Retrieved Passages: Returns exact passages with section & token metrics
-        4. Gemini Synthesis: Generates grounded scholarly response via Google Gemini API when connected
+        Executes citation-grounded RAG retrieval across research papers and synthesizes answers
+        using configured Free-Tier LLM providers (Google Gemini, Groq, OpenRouter, Pollinations)
+        with repository-grounded extractive fallback.
         """
         conv_id = conversation_id or f"conv-{uuid.uuid4().hex[:8]}"
         q_lower = question.lower()
@@ -207,23 +392,66 @@ class ResearchAssistantRAG:
 
         history = self.db.assistant_conversations.get(conv_id, [])
 
-        # 3. Google Gemini Synthesis (with deterministic extractive fallback)
-        gemini_answer, used_model = self._call_gemini(question, top_candidates, history)
-        if gemini_answer:
-            answer_text = gemini_answer
-            model_label = used_model or settings.GEMINI_MODEL
-            provider = "google_gemini"
-        else:
+        # 3. Free-Tier AI Synthesis Cascade (respecting preferred_provider if specified)
+        provider_order = ["google_gemini", "groq_free", "openrouter_free", "pollinations_free"]
+        if preferred_provider and preferred_provider in provider_order:
+            provider_order.remove(preferred_provider)
+            provider_order.insert(0, preferred_provider)
+
+        answer_text: Optional[str] = None
+        model_label = "Chanakya-RAG-Grounded-v1.2"
+        provider = "local_rag_fallback"
+
+        for prov in provider_order:
+            if prov == "google_gemini":
+                txt, mdl = self._call_gemini(
+                    question, top_candidates, history,
+                    preferred_model=preferred_model if preferred_provider == "google_gemini" else None,
+                )
+                if txt:
+                    answer_text, model_label, provider = txt, mdl or settings.GEMINI_MODEL, "google_gemini"
+                    break
+            elif prov == "groq_free":
+                txt, mdl = self._call_groq(
+                    question, top_candidates, history,
+                    preferred_model=preferred_model if preferred_provider == "groq_free" else None,
+                )
+                if txt:
+                    answer_text, model_label, provider = txt, mdl or settings.GROQ_MODEL, "groq_free"
+                    break
+            elif prov == "openrouter_free":
+                txt, mdl = self._call_openrouter(
+                    question, top_candidates, history,
+                    preferred_model=preferred_model if preferred_provider == "openrouter_free" else None,
+                )
+                if txt:
+                    answer_text, model_label, provider = txt, mdl or settings.OPENROUTER_MODEL, "openrouter_free"
+                    break
+            elif prov == "pollinations_free":
+                txt, mdl = self._call_pollinations_free(
+                    question, top_candidates, history,
+                    preferred_model=preferred_model if preferred_provider == "pollinations_free" else None,
+                )
+                if txt:
+                    answer_text, model_label, provider = txt, mdl or settings.POLLINATIONS_MODEL, "pollinations_free"
+                    break
+
+        if not answer_text:
             primary_paper = top_candidates[0] if top_candidates else {}
+            secondary_paper = top_candidates[1] if len(top_candidates) > 1 else None
+            p1_snippet = (retrieved_passages[0]["text"] if retrieved_passages else "").strip()
             answer_text = (
-                f"Based on canonical literature in the Chanakya Research Commons, "
-                f"recent findings highlight significant advances in this domain. Specifically, "
-                f"{primary_paper.get('title', 'Recent research')} [1] demonstrates that cross-disciplinary methodologies "
-                f"yield superior empirical performance. Furthermore, complementary studies [2] reinforce that "
-                f"systematic data-mining and robust evaluation pipelines are essential for scalable deployment."
+                f"Based on retrieved literature in the Chanakya Research Commons:\n\n"
+                f"- **Primary Evidence [1]**: **{primary_paper.get('title', 'Indexed Study')}** "
+                f"({primary_paper.get('year', 2026)}) — {p1_snippet or 'Systematic analysis of empirical research methodologies.'}\n"
             )
-            model_label = "Chanakya-RAG-Grounded-v1.2"
-            provider = "local_rag_fallback"
+            if secondary_paper:
+                p2_snippet = (retrieved_passages[1]["text"] if len(retrieved_passages) > 1 else "").strip()
+                answer_text += (
+                    f"- **Related Work [2]**: **{secondary_paper.get('title')}** "
+                    f"({secondary_paper.get('year', 2026)}) — {p2_snippet[:240]}...\n"
+                )
+            answer_text += "\n*Expand any retrieved passage snippet below to inspect the source abstract and DOI metadata.*"
 
         response_payload = {
             "conversation_id": conv_id,
